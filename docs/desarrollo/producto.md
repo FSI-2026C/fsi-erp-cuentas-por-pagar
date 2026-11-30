@@ -38,6 +38,17 @@ Quedan explícitamente fuera de HU-01 el registro y aplicación de pagos, los re
 4. **Tabla compartida futura:**
    - Las tablas `F1T_PAGO`, `F1T_REVERSO_PAGO`, `F1Z_MEDIO_PAGO` y `F1Z_BANCO` permanecen en el esquema para evitar migraciones disruptivas, sin exponer endpoints ni pantallas de pagos en HU-01.
 
+### 2.3 Revisión funcional de bocetos (T-10)
+
+Evaluación realizada sobre las cuatro vistas propuestas en `docs/bocetos/` ([T-09 #10](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/10)):
+
+| Pantalla revisada | Conformidad con criterios | Ajustes requeridos para T-14 y T-17 |
+|---|---|---|
+| `listado-obligaciones.png` | Muestra buscador, filtro de estado, columnas clave, importe alineado a la derecha, paginación y deshabilitación de «Editar»/«Anular» en anuladas. | Incorporar filtro/indicador diferenciado para condición de vencimiento y estado de pago sin sobrecargar la tabla; conectar estados de carga, vacío y error a la API real. |
+| `formulario-obligacion.png` | Organiza los campos en paneles claros («Proveedor y comprobante», «Fechas e importe», «Concepto y referencia de compra») y señala campos obligatorios. | En modo edición, proteger visualmente `proveedor`, `moneda` e `obl_imp` conforme a `CA-06` y adaptar la obligatoriedad de `serie` según el tipo de comprobante (`CA-01`). |
+| `detalle-obligacion.png` | Expone la ficha comercial completa, código interno (`OBL-...`) y trazabilidad de registro. | Mostrar explícitamente saldo pendiente, estado de pago derivado y, cuando el estado sea `ANULADA`, el bloque de auditoría con motivo, actor e instante de anulación. |
+| `confirmar-anulacion.png` | Presenta resumen de la obligación, advertencia explícita de no eliminación física y captura obligatoria del motivo. | Exigir validación mínima de motivo (`>= 10` caracteres) y reflejar el error del servidor si la obligación tuviera pagos vigentes o ya estuviera anulada. |
+
 ## 3. Componentes y archivos relevantes
 
 | Archivo / Componente | Propósito funcional |
@@ -61,3 +72,4 @@ Quedan explícitamente fuera de HU-01 el registro y aplicación de pagos, los re
 | Fecha y hora | Cambio realizado | Archivos o componentes | Issue o commit |
 |---|---|---|---|
 | 2026-11-30 11:15 | Consolidación inicial de criterios de aceptación CA-01..CA-08, reglas y decisiones reversibles de HU-01 | `docs/desarrollo/producto.md` | `#1`, `#3` |
+| 2026-11-30 11:45 | Revisión funcional de los bocetos de T-09 con ajustes solicitados para T-14 y T-17 | `docs/desarrollo/producto.md` | `#11` |
