@@ -2,10 +2,10 @@
 
 **Proyecto:** ERP Financiero FSI — Tribu de Egresos  
 **Módulo:** Cuentas por Pagar  
-**Historia de usuario:** [HU-01 — Gestionar las obligaciones de Cuentas por Pagar](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/1)  
-**Tarea:** [T-06 — Recopilar referencias de Odoo para el primer CRUD](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/7)  
+**Historia de usuario:** [HU-01 — Gestionar las obligaciones de Cuentas por Pagar](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/1)  
+**Tarea:** [T-06 — Recopilar referencias de Odoo para el primer CRUD](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/7)  
 **Responsable:** Romina Giuliana Camargo Hilachoque — Analista de Odoo, investigadora tecnológica y DevOps  
-**Destinatarios clave:** José Manuel Morocco Saico (Frontend, [T-09](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/10) / [T-14](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/15)), Fernando Gerson Luque Guevara (Backend, [T-04](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/5) / [T-12](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/13)) y Fernando Rafael Solsol Choque (Product Owner, [T-02](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/3))  
+**Destinatarios clave:** José Manuel Morocco Saico (Frontend, [T-09](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/10) / [T-14](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/15)), Fernando Gerson Luque Guevara (Backend, [T-04](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/5) / [T-12](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/13)) y Fernando Rafael Solsol Choque (Product Owner, [T-02](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/3))  
 
 ---
 
@@ -42,7 +42,8 @@ stateDiagram-v2
     [*] --> Draft: Creación / Edición inicial
     Draft --> Posted: Confirmar / Validar
     Posted --> Draft: Restablecer a borrador (según permisos/configuración)
-    Posted --> Cancelled: Cancelar / Nota de Crédito
+    Posted --> Cancelled: Cancelar directamente (vía Reset to Draft o configuración)
+    Posted --> CreditNote: Emitir Nota de Crédito (nuevo documento compensatorio)
     Draft --> Cancelled: Cancelar borrador
     Draft --> [*]: Eliminación física (unlink)
     Cancelled --> Draft: Restablecer a borrador (según permisos/configuración)
@@ -89,7 +90,7 @@ Al analizar la cabecera y el cuerpo del formulario de facturas de proveedor en O
 | **Estado (*Status / `state`*)** | Barra de estado / Badge | Indica la etapa contable: `draft`, `posted`, `cancel`. | **Propuesta de estados persistidos**: Se propone almacenar en base de datos únicamente **`REGISTRADA`** y **`ANULADA`**. La condición **`VENCIDA`** se propone como un valor calculado dinámicamente en tiempo de ejecución. |
 
 > [!NOTE]
-> La definición final de qué campos son obligatorios u opcionales, así como las reglas de obligatoriedad en el registro, corresponden formalmente a los criterios de aceptación que determine el Product Owner en [T-02](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/3).
+> La definición final de qué campos son obligatorios u opcionales, así como las reglas de obligatoriedad en el registro, corresponden formalmente a los criterios de aceptación que determine el Product Owner en [T-02](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/3).
 
 ### 2.3 Procedimiento de modificación y restricciones en Odoo 17.0
 
@@ -213,11 +214,11 @@ docs/referencias/
 
 ![Vista de detalle de factura y acciones de reversión en Odoo 17](imagenes/odoo17-detalle-factura.png)
 
-* **Título:** Vista de detalle de factura de proveedor confirmada (*Posted*) con acciones de reversión en Odoo 17.
-* **Versión:** Odoo 17.0 (Módulo *Purchase / Accounting*).
-* **Funcionalidad observada:** Vista de consulta y detalle de una factura de proveedor con correlativo asignado (`BILL/2023/09/0002`), generada a partir de una orden de compra previa (`Purchase Orders / P00016`). Se aprecian los campos de cabecera en modo solo lectura, el detalle de productos (`Acoustic Bloc Screens`), y en la barra superior de acciones los botones contextuales para la gestión posterior de la obligación: **`Credit Note`** (para iniciar la emisión de una nota de crédito / reversión) y **`Reset to Draft`** (para restablecer a borrador según permisos de usuario y configuración del diario).
-* **Precisión sobre el alcance de la captura:** Esta captura demuestra la ubicación de los controles de reversión y cambio de estado directamente en la ficha del documento en Odoo 17.0. Sin embargo, no despliega la ventana modal emergente del asistente de notas de crédito (*Credit Note wizard*), la cual se describe funcionalmente en el siguiente apartado complementario.
-* **Fuente original:** Cybrosys Technologies / Entorno demostrativo de Odoo 17 (SaaS Demo Instance) — [Cybrosys Odoo 17 Blogs](https://www.cybrosys.com/blog/) / [Odoo 17.0 Documentation — Vendor Bills](https://www.odoo.com/documentation/17.0/applications/finance/accounting/vendor_bills.html).
+* **Título:** Vista de detalle de factura de proveedor confirmada (*Posted*) con acciones de reversión en Odoo (instancia SaaS 16.3 / interfaz Odoo 17).
+* **Versión:** Odoo SaaS 16.3 (`demo_saas-163`, antesala de Odoo 17.0 — Módulos *Purchase / Accounting*).
+* **Funcionalidad observada:** Vista de consulta y detalle de una factura de proveedor con correlativo asignado (`BILL/2023/09/0002`), generada a partir de una orden de compra previa (`Purchase Orders / P00016`). Se aprecian los campos de cabecera en modo solo lectura, el detalle de productos (`Acoustic Bloc Screens`), y en la barra superior de acciones los botones contextuales para la gestión posterior de la obligación: **`Register Payment`**, **`Credit Note`** (para iniciar la emisión de una nota de crédito / reversión) y **`Reset to Draft`** (para restablecer a borrador según permisos de usuario y configuración del diario).
+* **Precisión sobre el alcance de la captura:** Esta captura demuestra la ubicación de los controles de reversión y cambio de estado directamente en la ficha del documento en la instancia demostrativa SaaS 16.3 de Odoo 17. Sin embargo, no despliega la ventana modal emergente del asistente de notas de crédito (*Credit Note wizard*), la cual se describe funcionalmente en el siguiente apartado complementario.
+* **Fuente original:** Entorno demostrativo oficial de Odoo SaaS 16.3 (`demo_saas-163`, artículo técnico de Cybrosys Technologies sobre integración Purchase–Accounting en Odoo 17) — [Cybrosys Odoo 17 Blogs](https://www.cybrosys.com/blog/) / [Odoo 17.0 Documentation — Vendor Bills](https://www.odoo.com/documentation/17.0/applications/finance/accounting/vendor_bills.html).
 * **Fecha de consulta:** 2 de noviembre de 2026.
 
 ---
@@ -256,7 +257,7 @@ Para asegurar que el equipo delimite con precisión el desarrollo sin asumir com
 
 ## 5. Recomendaciones para el diseño de Wireframes (Frontend)
 
-Para apoyar a nuestro compañero **José Manuel Morocco Saico** ([T-09](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/10) y [T-14](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/15)), se formulan recomendaciones de diseño basadas en los patrones de Odoo 17.0, alineadas y armonizadas con los bocetos preliminares de interfaz:
+Para apoyar a nuestro compañero **José Manuel Morocco Saico** ([T-09](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/10) y [T-14](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/15)), se formulan recomendaciones de diseño basadas en los patrones de Odoo 17.0, alineadas y armonizadas con los bocetos preliminares de interfaz:
 
 ### 5.1 Pantalla 1: Listado de obligaciones (*List View*)
 1. **Disposición tabular clara:**
@@ -311,7 +312,7 @@ Para apoyar a nuestro compañero **José Manuel Morocco Saico** ([T-09](https://
 
 ## 6. Reglas de validación sugeridas vs. Criterios del Product Owner
 
-Es indispensable distinguir las sugerencias técnicas derivadas del análisis de Odoo 17.0 respecto a las decisiones de negocio que corresponden exclusivamente al **Product Owner (Fernando Rafael Solsol Choque, [T-02](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/3))**:
+Es indispensable distinguir las sugerencias técnicas derivadas del análisis de Odoo 17.0 respecto a las decisiones de negocio que corresponden exclusivamente al **Product Owner (Fernando Rafael Solsol Choque, [T-02](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/3))**:
 
 ```mermaid
 flowchart TD
@@ -347,7 +348,7 @@ flowchart TD
 | **Integración con Compras** | Acoplamiento nativo con órdenes de compra y recepciones (*3-way matching*). | **Propuesta de desacoplamiento para HU-01**: Cuentas por Pagar opera de forma autónoma con un campo opcional de referencia externa de compra. | *Propuesta de desacoplamiento sujeta a aprobación formal del Product Owner en T-02.* |
 
 > [!IMPORTANT]
-> Las reglas y restricciones técnicas recomendadas en este informe constituyen insumos de diseño para facilitar el trabajo de Backend ([T-12](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/13)), Frontend ([T-09](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/10)) y QA ([T-08](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/9)). **No reemplazan los criterios de aceptación vinculantes que apruebe el Product Owner Rafael Solsol para la historia de usuario HU-01.**
+> Las reglas y restricciones técnicas recomendadas en este informe constituyen insumos de diseño para facilitar el trabajo de Backend ([T-12](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/13)), Frontend ([T-09](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/10)) y QA ([T-08](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/9)). **No reemplazan los criterios de aceptación vinculantes que apruebe el Product Owner Rafael Solsol para la historia de usuario HU-01.**
 
 ---
 
@@ -358,7 +359,7 @@ flowchart TD
 1. **La anulación lógica propuesta responde a las necesidades del ERP FSI:** A diferencia de Odoo 17.0, donde la inmutabilidad y la eliminación física dependen de configuraciones contables y estados reversibles (*Reset to Draft*), la propuesta de anulación lógica permanente (`ANULADA` con motivo obligatorio) garantiza la trazabilidad exigida por la auditoría académica y sienta una base firme para el futuro registro de pagos.
 2. **Definición limpia de estados:** Proponer para la base de datos únicamente los estados persistidos **`REGISTRADA`** y **`ANULADA`**, tratando **`VENCIDA`** como una condición calculada en tiempo de ejecución, elimina la ambigüedad conceptual previa (`ACTIVA` vs `REGISTRADA`), aligera el modelo relacional y armoniza con los bocetos de Frontend y los modelos de Backend.
 3. **Simplicidad orientada a HU-01:** La delimitación estricta de campos y el desacoplamiento respecto al módulo de Compras previenen la sobreingeniería, permitiendo al equipo concentrarse en la robustez y calidad del primer incremento funcional.
-4. **Respeto a las atribuciones del Product Owner:** Todas las recomendaciones sobre obligatoriedad de campos, restricciones de edición, reglas de anulación, no reactivación y desacoplamiento con Compras quedan explícitamente establecidas como propuestas técnicas sujetas a la aprobación vinculante de Rafael Solsol ([T-02](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/3)).
+4. **Respeto a las atribuciones del Product Owner:** Todas las recomendaciones sobre obligatoriedad de campos, restricciones de edición, reglas de anulación, no reactivación y desacoplamiento con Compras quedan explícitamente establecidas como propuestas técnicas sujetas a la aprobación vinculante de Rafael Solsol ([T-02](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/3)).
 5. **Incorporación de referencias visuales reales de Odoo 17.0:** Se han integrado al repositorio y al documento las capturas de pantalla reales correspondientes a Odoo 17.0 (`odoo17-listado-facturas.jpg`, `odoo17-formulario.jpg`, `odoo17-detalle-factura.png`) con sus debidas acreditaciones a Cybrosys Technologies y la documentación oficial, detallando rigurosamente qué funcionalidad evidencia cada una sin suposiciones infundadas.
 
 ---
