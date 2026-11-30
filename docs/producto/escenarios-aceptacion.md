@@ -1,0 +1,61 @@
+# Escenarios de Aceptación — HU-01
+
+**Módulo:** Cuentas por Pagar — Tribu de Egresos  
+**Responsable:** Fernando Rafael Solsol Choque (`Fernando-Solsol`) — Product Owner  
+**Fuente normativa:** [Criterios oficiales CA-01..CA-08](../desarrollo/producto.md) y [Reglas del diccionario de datos](../diccionario/DICCIONARIO%20DE%20DATOS%20-%20Reglas.csv)
+
+Este documento traduce los criterios de aceptación oficiales de **HU-01** a escenarios verificables en formato Gherkin en español, preservando la distinción entre el estado persistido de la obligación (`REGISTRADA` / `ANULADA`), la condición calculada de vencimiento (`VIGENTE` / `VENCIDA` / `NO_APLICA`) y el estado derivado de pago (`PENDIENTE` / `PARCIAL` / `PAGADA` / `NO_APLICA`).
+
+---
+
+## CA-01 — Registro de obligaciones
+
+```gherkin
+Característica: Registro controlado de obligaciones con proveedores (CA-01)
+  Como usuario de Cuentas por Pagar
+  Quiero registrar obligaciones respaldadas por un comprobante válido
+  Para mantener el control exacto de las deudas contraídas con proveedores
+
+  Antecedentes:
+    Dado que existen en el catálogo monedas habilitadas "PEN" y "USD" (RE_MonPEN)
+    Y existen tipos de comprobante activos como "01" (Factura, requiere serie) y "14" (Recibo por Servicios Públicos, no requiere serie)
+    Y existe un proveedor activo en el maestro local
+
+  Escenario: Registro válido en soles con comprobante que requiere serie
+    Dado que el proveedor tiene estado "A" (Activo)
+    Y el tipo de comprobante "01" está activo con indicador de serie obligatoria
+    Cuando registro una obligación con serie "F001", número "00001248", fecha de emisión "2026-11-15", fecha de vencimiento "2026-12-20", moneda "PEN", importe "12450.00" y un token de alta único
+    Entonces el sistema acepta el registro con estado persistido "REGISTRADA"
+    Y el saldo inicial disponible equivale al importe "12450.00" (RE_OblEstDer)
+    Y el sistema conserva los ceros iniciales del número "00001248" (RE_DocNumCan)
+    Y registra el actor e instante de creación en auditoría (RE_OblActor)
+
+  Escenario: Registro válido en dólares con tipo de comprobante que no requiere serie
+    Dado que el proveedor tiene estado "A" (Activo)
+    Y el tipo de comprobante "14" está activo sin requerimiento de serie
+    Cuando registro una obligación en moneda "USD" con serie vacía, número "00099120", fecha de emisión "2026-11-22", fecha de vencimiento "2026-12-18" e importe "640.50"
+    Entonces el sistema acepta el registro conservando la serie vacía (RE_TipDocAct, RE_DocSerCan)
+    Y mantiene la moneda "USD" sin aplicar conversión cambiaria interna (RE_MonPEN)
+
+  Escenario: Registro con fecha de vencimiento igual a la fecha de emisión
+    Cuando registro una obligación válida cuya fecha de vencimiento es igual a la fecha de emisión
+    Entonces el sistema acepta el registro cumpliendo la regla RE_OblVenVal
+
+  Escenario: Rechazo por importe cero o negativo
+    Cuando intento registrar una obligación con importe "0.00" o "-50.00"
+    Entonces el sistema rechaza la operación (RE_OblImpPos)
+    Y no persiste ninguna obligación en la base de datos
+
+  Escenario: Rechazo por fecha de vencimiento anterior a la fecha de emisión
+    Cuando intento registrar una obligación con fecha de emisión "2026-11-20" y fecha de vencimiento "2026-11-19"
+    Entonces el sistema rechaza la operación indicando que el vencimiento no puede preceder a la emisión (RE_OblVenVal)
+
+  Escenario: Rechazo por serie omitida cuando el tipo de comprobante la exige
+    Dado que el tipo de comprobante "01" tiene indicador de serie obligatoria activado
+    Cuando intento registrar una obligación de tipo "01" con serie vacía
+    Entonces el sistema rechaza el registro exigiendo la serie del comprobante (RE_TipDocAct)
+
+  Escenario: Rechazo por proveedor, tipo de comprobante o moneda inactivos
+    Cuando intento registrar una obligación con un proveedor inactivo ("I"), un tipo de comprobante inactivo ("I") o una moneda distinta de "PEN" y "USD" o inactiva
+    Entonces el sistema rechaza el registro señalando el dato referencial inválido (RE_TipDocAct, RE_MonPEN)
+```
