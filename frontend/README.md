@@ -2,8 +2,8 @@
 
 Contendrá la interfaz del módulo: proyecto React con Vite y TypeScript, estilos con Tailwind CSS y las pantallas del CRUD, que consumen la API del backend.
 
-- **Responsable:** Condori Idme Raul Wilfredo (Frontend).
-- **Tareas:** [T-14](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/15) (proyecto y pantallas) y [T-17](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/18) (conexión con la API).
+- **Responsable:** José Manuel Morocco Saico (`JoseMorocco`, Frontend). *(Nota: los commits históricos `c8d12fa` y `b1db9a3` registraron otra asignación sin evidencia de reasignación en los issues #15 y #18; se conserva la asignación oficial registrada en el tablero y planificación).*
+- **Tareas:** [T-14](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/15) (proyecto y pantallas) y [T-17](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/18) (conexión con la API).
 
 La carpeta permanece vacía hasta T-14. Ver la [guía de implementación](../docs/arquitectura/GUIA_IMPLEMENTACION.md).
 
