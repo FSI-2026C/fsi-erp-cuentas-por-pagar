@@ -1,10 +1,10 @@
 # Bocetos del CRUD de obligaciones — T-09
 
 **Módulo:** Cuentas por Pagar — ERP Financiero  
-**Historia de usuario:** [HU-01 — Gestionar las obligaciones](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/1)  
-**Tarea:** [T-09 — Wireframes y bocetos](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/10)  
+**Historia de usuario:** [HU-01 — Gestionar las obligaciones](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/1)  
+**Tarea:** [T-09 — Wireframes y bocetos](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/10)  
 **Responsable:** José Manuel Morocco Saico — Frontend  
-**Revisión funcional:** [T-10 — Product Owner](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/11)
+**Revisión funcional:** [T-10 — Product Owner](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/11)
 
 ## Prototipo interactivo
 
@@ -83,4 +83,4 @@ La búsqueda sin coincidencias también muestra un estado sin resultados. Estos 
 - Validar la presentación de la referencia de compra y la identificación de proveedores conforme al intercambio de datos con otros módulos.
 - Revisar la interpretación de duplicados de comprobantes (proveedor, tipo, serie y número) antes de implementar la lógica definitiva en Backend y Frontend.
 
-Los detalles de validación de la propuesta no sustituyen los criterios de aceptación del Product Owner. La implementación de pantallas corresponde a **T-14** y su integración con API a **T-17**.
+Los detalles de validación de la propuesta no sustituyen los criterios de aceptación del Product Owner. La implementación de pantallas corresponde a **T-14** y su integración con API a **T-17**, incorporando la distinción entre estado de la obligación (`REGISTRADA` / `ANULADA`), condición de vencimiento (`VIGENTE` / `VENCIDA`) y estado de pago derivado.
