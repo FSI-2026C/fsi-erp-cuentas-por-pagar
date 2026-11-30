@@ -25,3 +25,16 @@ Quedan explícitamente fuera de HU-01 el registro y aplicación de pagos, los re
 | CA-07 | Anulación lógica | Anular nunca elimina filas en base de datos (`DELETE` deshabilitado con `405`). Cambia el estado a `ANULADA`, exige motivo no trivial (mínimo 10 caracteres), registra actor e instante de anulación y rechaza la operación si existen pagos vigentes no revertidos. Una obligación `ANULADA` no puede reactivarse ni volver a anularse. |
 | CA-08 | Datos referenciales | El módulo administra el maestro local de proveedores (`F1M_PROVEEDOR`) y consulta los catálogos SUNAT habilitados (`F1Z_TIPO_COMPROBANTE`, `F1Z_MONEDA`), validando documento de identidad único por `(tipo, número)` y sin invalidar obligaciones previas cuando un proveedor pasa a inactivo (`RE_PrvEst`). |
 
+### 2.2 Distinción de estados y decisiones reversibles adoptadas
+
+1. **Tres conceptos independientes en API, base de datos e interfaz:**
+   - **Estado de la obligación (`obl_est`, persistido):** únicamente `REGISTRADA` y `ANULADA`.
+   - **Condición de vencimiento (`condicion_vencimiento`, calculada):** `VIGENTE` (`obl_fec_ven >= fecha_actual`), `VENCIDA` (`obl_fec_ven < fecha_actual`) cuando `obl_est = REGISTRADA`, y `NO_APLICA` cuando `obl_est = ANULADA`.
+   - **Estado de pago (`estado_pago`, derivado de pagos efectivos sin reverso):** `PENDIENTE`, `PARCIAL` o `PAGADA` mientras está `REGISTRADA`, y `NO_APLICA` con `saldo = "0.00"` cuando está `ANULADA`.
+2. **Inmutabilidad económica y reingreso tras anulación (decisión reversible):**
+   - Se conserva la inmutabilidad de `proveedor`, `moneda` e importe (`obl_imp`) tras el registro (`RE_OblInmut`), permitiendo corregir en estado `REGISTRADA` fechas, concepto, referencia de compra y datos documentales no comprometidos por pagos. Para corregir un error económico se anula lógicamente la obligación errónea y se registra la obligación correcta usando un índice único parcial sobre registros `REGISTRADA`.
+3. **Monedas y atributos de comprobante:**
+   - Se habilitan `PEN` y `USD` en `F1Z_MONEDA` sin conversión cambiaria interna en HU-01 (`RE_MonCoin`), se agrega `doc_req_ser` en `F1Z_TIPO_COMPROBANTE` para distinguir documentos con y sin serie (`RE_TipDocAct`), y se incorpora `obl_con` (concepto opcional) junto a `F1T_REF_COMPRA` para alinear diccionario, modelo y bocetos.
+4. **Tabla compartida futura:**
+   - Las tablas `F1T_PAGO`, `F1T_REVERSO_PAGO`, `F1Z_MEDIO_PAGO` y `F1Z_BANCO` permanecen en el esquema para evitar migraciones disruptivas, sin exponer endpoints ni pantallas de pagos en HU-01.
+
