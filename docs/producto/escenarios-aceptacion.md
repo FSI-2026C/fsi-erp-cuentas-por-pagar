@@ -59,3 +59,33 @@ Característica: Registro controlado de obligaciones con proveedores (CA-01)
     Cuando intento registrar una obligación con un proveedor inactivo ("I"), un tipo de comprobante inactivo ("I") o una moneda distinta de "PEN" y "USD" o inactiva
     Entonces el sistema rechaza el registro señalando el dato referencial inválido (RE_TipDocAct, RE_MonPEN)
 ```
+
+---
+
+## CA-02 — Control de duplicidad documental
+
+```gherkin
+Característica: Control de unicidad documental en obligaciones vigentes (CA-02)
+  Como usuario de Cuentas por Pagar
+  Quiero evitar el registro duplicado de un mismo comprobante vigente
+  Para impedir pagos dobles o deudas duplicadas por el mismo documento
+
+  Escenario: Rechazo de comprobante duplicado con normalización de serie
+    Dado que existe una obligación en estado "REGISTRADA" para el proveedor "PRV-001", tipo "01", serie "F001" y número "00001248"
+    Cuando intento registrar con un token nuevo otra obligación para el mismo proveedor "PRV-001", tipo "01", serie " f001 " y número "00001248"
+    Entonces el sistema normaliza la serie a "F001" (RE_DocSerCan)
+    Y rechaza la solicitud por conflicto de duplicidad documental (RE_OblKDoc)
+    Y conserva únicamente la obligación vigente original
+
+  Escenario: Reingreso permitido tras anulación lógica del comprobante previo
+    Dado que existe una obligación en estado "ANULADA" para el proveedor "PRV-002", tipo "01", serie "F002" y número "00000812"
+    Cuando registro con un nuevo token de alta una obligación para el proveedor "PRV-002", tipo "01", serie "F002" y número "00000812"
+    Entonces el sistema permite crear la nueva obligación en estado "REGISTRADA" (RE_OblKDoc)
+    Y le asigna un código de obligación distinto al registro anulado
+    Y conserva íntegro el registro anulado previo con su motivo, actor e instante para auditoría
+
+  Escenario: Mismo número y serie permitido entre proveedores o tipos de comprobante distintos
+    Dado que existe una obligación "REGISTRADA" para el proveedor "PRV-001", tipo "01", serie "F001" y número "00000100"
+    Cuando registro una obligación con serie "F001" y número "00000100" para el proveedor "PRV-002" o bajo el tipo de comprobante "03"
+    Entonces el sistema acepta el registro porque la tupla documental es distinta
+```
