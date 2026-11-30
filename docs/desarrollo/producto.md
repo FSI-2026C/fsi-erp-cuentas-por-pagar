@@ -1,0 +1,27 @@
+# Producto — Criterios de Aceptación y Alcance Funcional (HU-01)
+
+**Módulo:** Cuentas por Pagar — Tribu de Egresos  
+**Responsable:** Fernando Rafael Solsol Choque (`Fernando-Solsol`) — Product Owner  
+**Tareas asociadas:** [HU-01 (#1)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/1), [T-02 (#3)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/3), [T-10 (#11)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/11)
+
+## 1. Responsabilidad y alcance
+
+Consolidar el alcance funcional de **HU-01: Gestionar las obligaciones de Cuentas por Pagar** (registrar, consultar, modificar y anular obligaciones con proveedores), definir los criterios de aceptación verificables, resolver de manera reversible las ambigüedades operativas identificadas entre arquitectura, diccionario y bocetos, y documentar la revisión funcional de las pantallas propuestas.
+
+Quedan explícitamente fuera de HU-01 el registro y aplicación de pagos, los reversos de pago, la conciliación bancaria, la emisión de órdenes de compra, el alta patrimonial de activos y la generación de asientos o libros contables.
+
+## 2. Implementación actual
+
+### 2.1 Criterios de aceptación oficiales (T-02)
+
+| Código | Operación | Criterio verificable |
+|---|---|---|
+| CA-01 | Registro | Toda obligación exige proveedor activo, tipo de comprobante habilitado, número no vacío, serie obligatoria cuando el tipo lo requiera, fecha de emisión válida, fecha de vencimiento igual o posterior a la emisión, moneda habilitada (`PEN` o `USD`), importe decimal positivo mayor a cero y token de solicitud único. |
+| CA-02 | Control de duplicidad | No se permite registrar dos obligaciones vigentes (`REGISTRADA`) con la misma tupla `(proveedor, tipo_comprobante, serie_normalizada, numero_normalizado)`. Si una obligación previa fue `ANULADA`, el comprobante puede volver a registrarse manteniendo íntegro el registro anulado para auditoría. |
+| CA-03 | Idempotencia de alta | El reenvío de una solicitud con el mismo token (`obl_sol_cod`) y los mismos datos devuelve la obligación creada sin duplicarla; si el mismo token se envía con datos distintos, la API rechaza con conflicto (`409`). |
+| CA-04 | Consulta y filtrado | El listado permite buscar por proveedor, documento de identidad o serie/número, y filtrar por estado de obligación (`REGISTRADA` / `ANULADA`), condición de vencimiento (`VIGENTE` / `VENCIDA`), estado de pago, moneda, tipo de comprobante y rango de fechas. |
+| CA-05 | Detalle | La vista de detalle presenta los datos del comprobante, proveedor, importes y saldo en texto decimal exacto, referencias de compra asociadas, auditoría de registro y, cuando corresponda, los datos completos de anulación. |
+| CA-06 | Modificación controlada | Solo las obligaciones en estado `REGISTRADA` pueden editarse. Los datos económicos (`proveedor`, `moneda`, `obl_imp`) permanecen inmutables (`RE_OblInmut`); si existen pagos vigentes vinculados, tampoco se alteran tipo, serie ni número. Toda obligación `ANULADA` rechaza modificaciones (`409`). |
+| CA-07 | Anulación lógica | Anular nunca elimina filas en base de datos (`DELETE` deshabilitado con `405`). Cambia el estado a `ANULADA`, exige motivo no trivial (mínimo 10 caracteres), registra actor e instante de anulación y rechaza la operación si existen pagos vigentes no revertidos. Una obligación `ANULADA` no puede reactivarse ni volver a anularse. |
+| CA-08 | Datos referenciales | El módulo administra el maestro local de proveedores (`F1M_PROVEEDOR`) y consulta los catálogos SUNAT habilitados (`F1Z_TIPO_COMPROBANTE`, `F1Z_MONEDA`), validando documento de identidad único por `(tipo, número)` y sin invalidar obligaciones previas cuando un proveedor pasa a inactivo (`RE_PrvEst`). |
+
