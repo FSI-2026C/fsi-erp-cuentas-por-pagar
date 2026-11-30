@@ -588,19 +588,20 @@ frontend/src/
 ## 10. Resultado de la revisión de Arquitectura
 
 **Revisor:** Daniel Josue Guillen Valcarcel — Arquitectura.  
-**Registro:** pendiente (enlace al pull request y comentario de revisión).
+**Registro:** Revisión técnica local registrada el 30/11/2026 sobre la entrega de [T-05 (#6)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/6), contrastada con `ARQUITECTURA.md`, `GUIA_IMPLEMENTACION.md` y criterios `T-02` ([producto.md](../desarrollo/producto.md)).
 
 | Código | Decisión | Observación |
 |---|---|---|
-| P-01 | Pendiente | |
-| P-02 | Pendiente | |
-| P-03 | Pendiente | |
-| P-04 | Pendiente | |
-| P-05 | Pendiente | |
-| P-06 | Pendiente | |
-| P-07 | Pendiente | |
-| P-08 | Pendiente | |
-| Sección 3 (estado) | Pendiente | |
+| P-01 | Aceptada | `services.py` concentra transacciones atómicas, generación de código e idempotencia sin acoplar vistas HTTP. |
+| P-02 | Aceptada | `serializers.py` actúa como DTO y validador de entrada/salida, manteniendo inmutabilidad económica (`RE_OblInmut`). |
+| P-03 | Aceptada | `ObligacionQuerySet` resuelve filtros vigentes/vencidos y cálculo de saldo derivado (`RE_OblEstDer`). |
+| P-04 | Aceptada | Idempotencia con `obl_sol_cod` y detección de conflicto (`409`) si cambia la carga útil. |
+| P-05 | Aceptada | `ObligacionViewSet` sin método `DELETE` y acción explícita `POST /api/obligaciones/{cod}/anular/`. |
+| P-06 | Aceptada | Cliente HTTP tipado en `src/api/` con importes declarados como `string`. |
+| P-07 | Aceptada | Se autoriza la carpeta `src/hooks/` en Frontend respetando separación de capas. |
+| P-08 | Pospuesta | Se mantiene diferida hasta el incremento posterior de pagos y reversos. |
+| Sección 3 (estado) | Aceptada | Se incorpora `obl_est` (`REGISTRADA` / `ANULADA`), trazabilidad de anulación e índice único parcial vigente. |
+| Integración externa | Aceptada (puerto/adaptador) | Se adopta separación Puerto–Adaptador–Traductor en `integraciones/` para aislar contratos externos no confirmados. |
 
 Al registrar la revisión se actualizan esta tabla y la columna de estado de la [sección 1](#1-estado-de-las-propuestas). Solo los patrones **aceptados** se aplican en T-16, T-14 y T-17.
 
