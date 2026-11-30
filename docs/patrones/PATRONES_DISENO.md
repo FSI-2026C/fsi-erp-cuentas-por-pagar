@@ -18,13 +18,13 @@ Este documento propone patrones sencillos para el primer CRUD de obligaciones, c
 
 | Código | Patrón | Capa | Estado |
 |---|---|---|---|
-| P-01 | Capa de servicios | Backend | Propuesta |
-| P-02 | Serializer como DTO y validador | Backend | Propuesta |
-| P-03 | QuerySet personalizado | Backend | Propuesta |
-| P-04 | Clave de idempotencia | Backend | Propuesta |
-| P-05 | ViewSet con acción de anulación | Backend | Propuesta |
-| P-06 | Capa de acceso a la API tipada | Frontend | Propuesta |
-| P-07 | Hook personalizado y componentes de presentación | Frontend | Propuesta |
+| P-01 | Capa de servicios | Backend | Aceptada |
+| P-02 | Serializer como DTO y validador | Backend | Aceptada |
+| P-03 | QuerySet personalizado | Backend | Aceptada |
+| P-04 | Clave de idempotencia | Backend | Aceptada |
+| P-05 | ViewSet con acción de anulación | Backend | Aceptada |
+| P-06 | Capa de acceso a la API tipada | Frontend | Aceptada |
+| P-07 | Hook personalizado y componentes de presentación | Frontend | Aceptada |
 | P-08 | Strategy para la validación del medio de pago | Backend | Pospuesta (incremento de pagos) |
 
 El estado se actualiza con el resultado de la [sección 10](#10-resultado-de-la-revisión-de-arquitectura).
