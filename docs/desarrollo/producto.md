@@ -38,3 +38,26 @@ Quedan explícitamente fuera de HU-01 el registro y aplicación de pagos, los re
 4. **Tabla compartida futura:**
    - Las tablas `F1T_PAGO`, `F1T_REVERSO_PAGO`, `F1Z_MEDIO_PAGO` y `F1Z_BANCO` permanecen en el esquema para evitar migraciones disruptivas, sin exponer endpoints ni pantallas de pagos en HU-01.
 
+## 3. Componentes y archivos relevantes
+
+| Archivo / Componente | Propósito funcional |
+|---|---|
+| `docs/desarrollo/producto.md` | Consolidación de alcance HU-01, criterios `CA-01` a `CA-08` y validación funcional. |
+| `docs/bocetos/README.md` | Referencia visual de pantallas y flujo de navegación del CRUD (`T-09`). |
+| `docs/diccionario/README.md` | Alineación de entidades, tipos, reglas y restricciones con `T-02`. |
+
+## 4. Consideraciones para la integración
+
+- **Compras (`ERP_Mostrito_Modulo_Compras`):** El campo de referencia de compra en el formulario y el modelo `F1T_REF_COMPRA` permiten asociar identificadores externos (`OC`, `OC_LINEA`, `RECEPCION`, `RECEPCION_LINEA`, `CONFORMIDAD`) de forma opcional en HU-01. Cuando se formalice el contrato bilateral con Compras, deberá confirmarse en `backend/cuentas_por_pagar/integraciones/contratos.py` y `traductores.py` la fuente maestra de proveedores, la obligatoriedad de la orden de compra según tipo de gasto y el responsable de actualizar el estado de facturación.
+- **Control de Activos y Motor Contable:** La clasificación tributaria y las cuentas contables quedan fuera de la captura obligatoria de HU-01; las proyecciones preparadas en `integraciones/traductores.py` requerirán confirmación de esquema por parte de ambos equipos.
+
+## 5. Verificaciones realizadas
+
+- Revisión documental de coherencia entre HU-01 (#1), guía de arquitectura (`ARQUITECTURA.md`), diccionario de datos (`T-04`), referentes Odoo (`T-06`) y patrones (`T-05`).
+- Las comprobaciones automatizadas y la matriz de aceptación con evidencia ejecutable se completan tras la implementación integrada (`T-20` y `T-21`), diferenciando expresamente las pruebas automatizadas de la aceptación formal presencial del Product Owner.
+
+## 6. Registro de cambios
+
+| Fecha y hora | Cambio realizado | Archivos o componentes | Issue o commit |
+|---|---|---|---|
+| 2026-11-30 11:15 | Consolidación inicial de criterios de aceptación CA-01..CA-08, reglas y decisiones reversibles de HU-01 | `docs/desarrollo/producto.md` | `#1`, `#3` |
