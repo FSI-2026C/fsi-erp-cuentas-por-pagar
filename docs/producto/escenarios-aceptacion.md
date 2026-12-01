@@ -205,3 +205,41 @@ Característica: Modificación controlada de obligaciones (CA-06)
     Cuando intento editar cualquier campo de la obligación
     Entonces el sistema rechaza la operación por conflicto de estado (409)
 ```
+
+---
+
+## CA-07 — Anulación lógica
+
+```gherkin
+Característica: Anulación lógica irreversible de obligaciones (CA-07)
+  Como usuario de Cuentas por Pagar
+  Quiero anular lógicamente una obligación errónea conservando su historial
+  Para garantizar auditoría completa y liberar la clave documental sin borrar filas
+
+  Escenario: Anulación lógica exitosa con motivo válido
+    Dado que existe una obligación en estado "REGISTRADA" sin pagos vigentes
+    Cuando solicito su anulación indicando un motivo de al menos 10 caracteres (hasta 500 caracteres)
+    Entonces el registro cambia su estado persistido a "ANULADA" (RE_OblEstVal)
+    Y registra el motivo, el actor e instante de anulación en auditoría (RE_OblAnuCoh)
+    Y su saldo pendiente pasa a ser "0.00" con condición de vencimiento y estado de pago en "NO_APLICA" (RE_OblEstDer)
+    Y el registro continúa visible para consulta en el historial
+
+  Escenario: Prohibición de eliminación física
+    Cuando se solicita eliminar físicamente una obligación mediante operación de borrado (DELETE)
+    Entonces el sistema rechaza la petición (405) y preserva la fila en la base de datos
+
+  Escenario: Rechazo por motivo vacío o insuficiente
+    Dado que existe una obligación en estado "REGISTRADA" sin pagos vigentes
+    Cuando intento anularla sin motivo, solo con espacios o con menos de 10 caracteres
+    Entonces el sistema rechaza la anulación exigiendo un motivo no trivial
+
+  Escenario: Rechazo cuando existen pagos vigentes sin reverso
+    Dado que existe una obligación en estado "REGISTRADA" con pagos efectivos no revertidos
+    Cuando intento anularla
+    Entonces el sistema rechaza la anulación por conflicto de estado hasta que se reviertan sus pagos vigentes
+
+  Escenario: Rechazo al intentar volver a anular o reactivar una obligación ANULADA
+    Dado que existe una obligación en estado "ANULADA"
+    Cuando intento anularla nuevamente o reactivarla
+    Entonces el sistema rechaza la operación manteniendo la irreversibilidad de la anulación lógica
+```
