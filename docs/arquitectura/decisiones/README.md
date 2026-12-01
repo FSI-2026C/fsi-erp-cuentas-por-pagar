@@ -1,0 +1,30 @@
+# Registro de decisiones de arquitectura (ADR)
+
+Este directorio reúne las decisiones técnicas relevantes del módulo de **Cuentas por Pagar** (Tribu de Egresos), complementando la visión general en [ARQUITECTURA.md](../ARQUITECTURA.md) y la estructura en [GUIA_IMPLEMENTACION.md](../GUIA_IMPLEMENTACION.md).
+
+## Leyenda de estados
+
+| Estado | Significado |
+|---|---|
+| **Confirmada por el equipo** | Tecnología o convención de stack establecida previamente por el equipo del proyecto en la documentación base. |
+| **Aceptada — implementada en el módulo** | Decisión técnica interna de Cuentas por Pagar verificable en el código y las migraciones del módulo. |
+| **Propuesta — pendiente de contrato bilateral** | Propuesta preliminar cuyo formato, rutas o reglas definitivas dependen de acuerdo con otro módulo del ERP (`Compras`, `Almacén`, `Control de Activos`, `Motor Contable`). |
+
+## Plantilla de ADR
+
+Cada registro sigue esta estructura:
+
+- **Estado**: uno de los estados definidos en la leyenda.
+- **Fecha**: fecha de registro del documento (`AAAA-MM-DD`).
+- **Contexto**: problema técnico o restricción que origina la decisión.
+- **Decisión**: enfoque concreto adoptado y sus reglas esenciales.
+- **Consecuencias**: impactos positivos y negativos asumidos.
+- **Alternativas consideradas**: opciones descartadas y motivo técnico.
+- **Ubicación en el código**: archivos, clases, funciones o restricciones reales donde se materializa.
+- **Referencias**: documentos internos o relacionados.
+
+## Índice de decisiones
+
+| Código | Título | Estado | Fecha |
+|---|---|---|---|
+| — | *Sin registros aún; las decisiones se añaden a partir de `ADR-001`.* | — | — |
