@@ -173,3 +173,35 @@ Característica: Consulta del detalle completo de una obligación (CA-05)
     Entonces visualizo el estado "ANULADA", condición de vencimiento "NO_APLICA", estado de pago "NO_APLICA" y saldo "0.00" (RE_OblEstDer)
     Y visualizo el bloque de auditoría de anulación con el motivo, el actor e instante en que fue anulada (RE_OblAnuCoh)
 ```
+
+---
+
+## CA-06 — Modificación controlada
+
+```gherkin
+Característica: Modificación controlada de obligaciones (CA-06)
+  Como usuario de Cuentas por Pagar
+  Quiero corregir datos operativos de una obligación registrada sin comprometer su integridad económica
+  Para subsanar errores menores de fechas, concepto o referencia sin romper la trazabilidad
+
+  Escenario: Edición permitida de fechas, concepto y referencia de compra en estado REGISTRADA
+    Dado que existe una obligación en estado "REGISTRADA"
+    Cuando actualizo la fecha de vencimiento (siempre igual o posterior a la emisión), el concepto y la referencia de compra
+    Entonces el sistema guarda los cambios y mantiene sin alteraciones el proveedor, la moneda y el importe
+
+  Escenario: Rechazo por intento de modificar datos económicos inmutables
+    Dado que existe una obligación en estado "REGISTRADA"
+    Cuando intento cambiar el proveedor, la moneda o el importe
+    Entonces el sistema rechaza la modificación aplicando la regla de inmutabilidad RE_OblInmut
+    Y exige anular lógicamente y volver a registrar la obligación si existiera un error económico
+
+  Escenario: Bloqueo de cambios documentales cuando existen pagos vigentes
+    Dado que existe una obligación en estado "REGISTRADA" con al menos un pago efectivo sin reverso
+    Cuando intento modificar el tipo de comprobante, la serie o el número
+    Entonces el sistema rechaza el cambio documental por existir pagos vigentes vinculados
+
+  Escenario: Rechazo total de modificación sobre una obligación ANULADA
+    Dado que existe una obligación en estado "ANULADA"
+    Cuando intento editar cualquier campo de la obligación
+    Entonces el sistema rechaza la operación por conflicto de estado (409)
+```
