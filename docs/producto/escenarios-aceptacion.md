@@ -89,3 +89,35 @@ Característica: Control de unicidad documental en obligaciones vigentes (CA-02)
     Cuando registro una obligación con serie "F001" y número "00000100" para el proveedor "PRV-002" o bajo el tipo de comprobante "03"
     Entonces el sistema acepta el registro porque la tupla documental es distinta
 ```
+
+---
+
+## CA-03 — Idempotencia de alta
+
+```gherkin
+Característica: Idempotencia en el registro de obligaciones (CA-03)
+  Como usuario u operador de Cuentas por Pagar
+  Quiero que el reenvío de una misma solicitud de alta no genere registros duplicados
+  Para garantizar seguridad ante reintentos de red o dobles envíos del formulario
+
+  Escenario: Reenvío idéntico con el mismo token de solicitud
+    Dado que se registró una obligación con el token de alta "tok-alta-001" y un conjunto determinado de datos
+    Cuando se reenvía la solicitud de registro con el mismo token "tok-alta-001" y los mismos datos normalizados
+    Entonces el sistema devuelve la obligación existente sin crear una segunda fila (RE_OblAltaIdem)
+    Y mantiene inalterado el código de obligación asignado inicialmente
+
+  Escenario: Rechazo por conflicto cuando el mismo token se reutiliza con datos distintos
+    Dado que existe una obligación registrada con el token de alta "tok-alta-001" por importe "500.00"
+    Cuando se envía otra solicitud de registro con el mismo token "tok-alta-001" pero modificando el importe, el proveedor o el número de comprobante
+    Entonces el sistema rechaza la solicitud con error de conflicto por idempotencia (409)
+    Y conserva intacta la obligación originalmente creada
+
+  Escenario: Rechazo cuando falta el token de alta
+    Cuando intento registrar una obligación sin proporcionar un token de solicitud válido
+    Entonces el sistema rechaza la operación indicando que el identificador de solicitud es obligatorio
+
+  Escenario: El token de alta no sustituye la unicidad documental
+    Dado que existe una obligación vigente para un comprobante
+    Cuando se envía un token de alta distinto para el mismo comprobante vigente
+    Entonces prevalece la regla de unicidad documental (RE_OblKDoc) y el alta se rechaza por duplicidad
+```
