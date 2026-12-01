@@ -1,4 +1,17 @@
+from decimal import Decimal
+
 from django.db import models
+from django.db.models import Case, F, Q, Sum, Value, When
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+
+ESTADOS_REGISTRO = [("A", "Activo"), ("I", "Inactivo"), ("*", "Reservado")]
+
+
+class EstadoObligacion(models.TextChoices):
+    REGISTRADA = "REGISTRADA", "Registrada"
+    ANULADA = "ANULADA", "Anulada"
 
 
 # ---------------------------------------------------------------------------
@@ -12,9 +25,13 @@ class TipoComprobante(models.Model):
         "Código tipo comprobante", max_length=32, primary_key=True
     )
     doc_tip_des = models.CharField("Descripción tipo", max_length=200)
+    doc_req_ser = models.BooleanField(
+        "Requiere serie",
+        default=True,
+        help_text="Indica si este tipo documental exige serie en el comprobante.",
+    )
     doc_tip_est_reg = models.CharField(
-        "Estado de registro", max_length=1,
-        choices=[("A", "Activo"), ("I", "Inactivo"), ("*", "Reservado")],
+        "Estado de registro", max_length=1, choices=ESTADOS_REGISTRO
     )
 
     class Meta:
@@ -34,8 +51,7 @@ class Moneda(models.Model):
     )
     mon_des = models.CharField("Descripción moneda", max_length=200)
     mon_est_reg = models.CharField(
-        "Estado de registro", max_length=1,
-        choices=[("A", "Activo"), ("I", "Inactivo"), ("*", "Reservado")],
+        "Estado de registro", max_length=1, choices=ESTADOS_REGISTRO
     )
 
     class Meta:
@@ -55,8 +71,7 @@ class MedioPago(models.Model):
     )
     med_des = models.CharField("Descripción medio", max_length=200)
     med_est_reg = models.CharField(
-        "Estado de registro", max_length=1,
-        choices=[("A", "Activo"), ("I", "Inactivo"), ("*", "Reservado")],
+        "Estado de registro", max_length=1, choices=ESTADOS_REGISTRO
     )
 
     class Meta:
@@ -76,8 +91,7 @@ class Banco(models.Model):
     )
     ban_des = models.CharField("Descripción banco", max_length=200)
     ban_est_reg = models.CharField(
-        "Estado de registro", max_length=1,
-        choices=[("A", "Activo"), ("I", "Inactivo"), ("*", "Reservado")],
+        "Estado de registro", max_length=1, choices=ESTADOS_REGISTRO
     )
 
     class Meta:
@@ -103,8 +117,7 @@ class Proveedor(models.Model):
     prv_doc_num = models.CharField("Número de identidad", max_length=64)
     prv_nom = models.CharField("Nombre de proveedor", max_length=200)
     prv_est_reg = models.CharField(
-        "Estado del registro", max_length=1,
-        choices=[("A", "Activo"), ("I", "Inactivo"), ("*", "Reservado")],
+        "Estado del registro", max_length=1, choices=ESTADOS_REGISTRO
     )
 
     class Meta:
@@ -123,8 +136,42 @@ class Proveedor(models.Model):
 
 
 # ---------------------------------------------------------------------------
-# Tablas transaccionales
+# QuerySet y tablas transaccionales
 # ---------------------------------------------------------------------------
+
+class ObligacionQuerySet(models.QuerySet):
+    """Consultas reutilizables y cálculo derivado de saldo para obligaciones."""
+
+    def vigentes(self):
+        return self.filter(obl_est=EstadoObligacion.REGISTRADA)
+
+    def anuladas(self):
+        return self.filter(obl_est=EstadoObligacion.ANULADA)
+
+    def vencidas(self, fecha_corte=None):
+        fecha = fecha_corte or timezone.localdate()
+        return self.vigentes().filter(obl_fec_ven__lt=fecha)
+
+    def por_token(self, token):
+        if not token:
+            return None
+        return self.filter(obl_sol_cod=token).first()
+
+    def con_saldo(self):
+        decimal_field = models.DecimalField(max_digits=14, decimal_places=2)
+        pagado = Coalesce(
+            Sum("pagos__pag_imp", filter=Q(pagos__reverso__isnull=True)),
+            Value(Decimal("0.00")),
+            output_field=decimal_field,
+        )
+        return self.annotate(total_pagado=pagado).annotate(
+            saldo=Case(
+                When(obl_est=EstadoObligacion.ANULADA, then=Value(Decimal("0.00"))),
+                default=F("obl_imp") - F("total_pagado"),
+                output_field=decimal_field,
+            )
+        )
+
 
 class Obligacion(models.Model):
     obl_cod = models.CharField(
@@ -156,6 +203,24 @@ class Obligacion(models.Model):
     obl_imp = models.DecimalField(
         "Importe obligación", max_digits=14, decimal_places=2,
     )
+    obl_con = models.CharField(
+        "Concepto", max_length=500, blank=True, default="",
+        help_text="Descripción o glosa comercial opcional de la obligación.",
+    )
+    obl_est = models.CharField(
+        "Estado", max_length=16,
+        choices=EstadoObligacion.choices,
+        default=EstadoObligacion.REGISTRADA,
+    )
+    obl_anu_mot = models.CharField(
+        "Motivo de anulación", max_length=500, blank=True, default="",
+    )
+    obl_anu_ins = models.DateTimeField(
+        "Instante de anulación", null=True, blank=True,
+    )
+    obl_anu_act = models.CharField(
+        "Actor de anulación", max_length=128, blank=True, default="",
+    )
     obl_reg_ins = models.DateTimeField(
         "Instante de registro", auto_now_add=True,
         help_text="Generado por el servidor al registrar la obligación.",
@@ -165,6 +230,8 @@ class Obligacion(models.Model):
         help_text="Identificador del usuario o servicio que registró la obligación.",
     )
 
+    objects = ObligacionQuerySet.as_manager()
+
     class Meta:
         db_table = "f1t_obligacion"
         verbose_name = "Obligación"
@@ -172,7 +239,8 @@ class Obligacion(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["proveedor", "tipo_comprobante", "obl_doc_ser", "obl_doc_num"],
-                name="uq_obligacion_comprobante",
+                condition=models.Q(obl_est=EstadoObligacion.REGISTRADA),
+                name="uq_obligacion_comprobante_vigente",
             ),
             models.CheckConstraint(
                 condition=models.Q(obl_imp__gt=0),
@@ -182,10 +250,75 @@ class Obligacion(models.Model):
                 condition=models.Q(obl_fec_ven__gte=models.F("obl_fec_emi")),
                 name="ck_obligacion_vencimiento_valido",
             ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    obl_est__in=[EstadoObligacion.REGISTRADA, EstadoObligacion.ANULADA]
+                ),
+                name="ck_obligacion_estado_valido",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        obl_est=EstadoObligacion.REGISTRADA,
+                        obl_anu_mot="",
+                        obl_anu_ins__isnull=True,
+                        obl_anu_act="",
+                    )
+                    | (
+                        models.Q(
+                            obl_est=EstadoObligacion.ANULADA,
+                            obl_anu_ins__isnull=False,
+                        )
+                        & ~models.Q(obl_anu_mot="")
+                        & ~models.Q(obl_anu_act="")
+                    )
+                ),
+                name="ck_obligacion_anulacion_coherente",
+            ),
         ]
 
+    @property
+    def condicion_vencimiento(self) -> str:
+        if self.obl_est == EstadoObligacion.ANULADA:
+            return "NO_APLICA"
+        if self.obl_fec_ven < timezone.localdate():
+            return "VENCIDA"
+        return "VIGENTE"
+
+    def calcular_total_pagado(self) -> Decimal:
+        if hasattr(self, "total_pagado") and self.total_pagado is not None:
+            return Decimal(self.total_pagado)
+        resultado = self.pagos.filter(reverso__isnull=True).aggregate(
+            total=Coalesce(
+                Sum("pag_imp"),
+                Value(Decimal("0.00")),
+                output_field=models.DecimalField(max_digits=14, decimal_places=2),
+            )
+        )
+        return Decimal(resultado["total"])
+
+    @property
+    def saldo_calculado(self) -> Decimal:
+        if self.obl_est == EstadoObligacion.ANULADA:
+            return Decimal("0.00")
+        if hasattr(self, "saldo") and self.saldo is not None:
+            return Decimal(self.saldo)
+        return Decimal(self.obl_imp) - self.calcular_total_pagado()
+
+    @property
+    def estado_pago(self) -> str:
+        if self.obl_est == EstadoObligacion.ANULADA:
+            return "NO_APLICA"
+        pagado = self.calcular_total_pagado()
+        if pagado <= Decimal("0.00"):
+            return "PENDIENTE"
+        if pagado < Decimal(self.obl_imp):
+            return "PARCIAL"
+        return "PAGADA"
+
     def __str__(self):
-        return f"{self.obl_cod} — {self.proveedor_id} / {self.tipo_comprobante_id} {self.obl_doc_ser}-{self.obl_doc_num}"
+        serie = f"{self.obl_doc_ser}-" if self.obl_doc_ser else ""
+        return f"{self.obl_cod} — {self.proveedor_id} / {self.tipo_comprobante_id} {serie}{self.obl_doc_num}"
 
 
 class Pago(models.Model):

@@ -7,9 +7,9 @@ from .models import (
 
 @admin.register(TipoComprobante)
 class TipoComprobanteAdmin(admin.ModelAdmin):
-    list_display = ("doc_tip_cod", "doc_tip_des", "doc_tip_est_reg")
+    list_display = ("doc_tip_cod", "doc_tip_des", "doc_req_ser", "doc_tip_est_reg")
     search_fields = ("doc_tip_cod", "doc_tip_des")
-    list_filter = ("doc_tip_est_reg",)
+    list_filter = ("doc_tip_est_reg", "doc_req_ser")
 
 
 @admin.register(Moneda)
@@ -42,11 +42,11 @@ class ObligacionAdmin(admin.ModelAdmin):
     list_display = (
         "obl_cod", "proveedor", "tipo_comprobante",
         "obl_doc_ser", "obl_doc_num", "obl_fec_emi", "obl_fec_ven",
-        "moneda", "obl_imp", "obl_reg_act",
+        "moneda", "obl_imp", "obl_est", "obl_reg_act",
     )
-    search_fields = ("obl_cod", "obl_doc_num", "proveedor__prv_nom")
-    list_filter = ("moneda", "tipo_comprobante", "obl_fec_emi")
-    readonly_fields = ("obl_reg_ins",)
+    search_fields = ("obl_cod", "obl_doc_num", "obl_con", "proveedor__prv_nom")
+    list_filter = ("obl_est", "moneda", "tipo_comprobante", "obl_fec_emi")
+    readonly_fields = ("obl_reg_ins", "obl_anu_ins")
     date_hierarchy = "obl_fec_emi"
 
 
