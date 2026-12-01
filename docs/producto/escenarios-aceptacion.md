@@ -121,3 +121,30 @@ Característica: Idempotencia en el registro de obligaciones (CA-03)
     Cuando se envía un token de alta distinto para el mismo comprobante vigente
     Entonces prevalece la regla de unicidad documental (RE_OblKDoc) y el alta se rechaza por duplicidad
 ```
+
+---
+
+## CA-04 — Consulta y filtrado del listado
+
+```gherkin
+Característica: Consulta, búsqueda y filtrado de obligaciones (CA-04)
+  Como usuario de Cuentas por Pagar
+  Quiero buscar y filtrar las obligaciones por sus datos comerciales y estados
+  Para localizar comprobantes pendientes, vencidos o anulados con rapidez
+
+  Escenario: Búsqueda textual por proveedor, documento de identidad y comprobante
+    Dado que existen obligaciones registradas de distintos proveedores
+    Cuando busco por nombre del proveedor, número de RUC o DNI, número de comprobante, serie y número o referencia de compra
+    Entonces el listado muestra únicamente las obligaciones que coinciden con el criterio buscado
+
+  Escenario: Filtrado por estado de obligación y condición de vencimiento
+    Dado que existen obligaciones registradas vigentes, registradas con fecha de vencimiento vencida y obligaciones anuladas
+    Cuando filtro por estado "REGISTRADA" y condición de vencimiento "VENCIDA"
+    Entonces el listado muestra solo las obligaciones "REGISTRADA" cuya fecha de vencimiento es anterior a la fecha actual
+    Y cuando filtro por estado "ANULADA" se muestran únicamente las obligaciones anuladas con condición "NO_APLICA"
+
+  Escenario: Filtrado por moneda, tipo de comprobante, estado de pago y rango de fechas
+    Cuando aplico filtros combinados por moneda ("PEN" o "USD"), tipo de comprobante, estado de pago ("PENDIENTE", "PARCIAL", "PAGADA", "NO_APLICA") y rango de fechas de emisión o vencimiento
+    Entonces el listado devuelve los registros que cumplen todas las condiciones seleccionadas
+    Y mantiene la paginación consistente sobre el total de coincidencias
+```
