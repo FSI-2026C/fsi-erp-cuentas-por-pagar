@@ -9,19 +9,24 @@ F1M_PROVEEDOR,0,,,,PROVEEDOR,Identificación de proveedores vinculados a las obl
 ,3,,,PrvDocNum,Número de identidad,Número de identidad del proveedor; conserva ceros iniciales.,A,64,,,,,Obligatorio; clave alternativa conjunta con PrvDocTip.,
 ,4,,,PrvNom,Nombre de proveedor,Nombre o denominación del proveedor.,A,200,,,,,No vacío; no único,
 ,5,,,PrvEstReg,Estado del registro,Estado de habilitación del proveedor.,A,1,,,A / I / *,,A=activo; I=inactivo; *=estado de registro reservado.,
-F1T_OBLIGACION,0,,,,OBLIGACIÓN,"Deuda sustentada por un comprobante, con importe y fecha de vencimiento.",,,,,,,Inicio de entidad (Ord=0).,Un comprobante aceptado genera una obligación; no contempla cuotas múltiples.
+F1T_OBLIGACION,0,,,,OBLIGACIÓN,"Deuda sustentada por un comprobante, con importe y fecha de vencimiento.",,,,,,,Inicio de entidad (Ord=0).,"Unicidad de (PrvCod, DocTipCod, OblDocSer, OblDocNum) entre registros vigentes (OblEst = REGISTRADA) mediante uq_obligacion_comprobante_vigente."
 ,1,,K,OblCod,Código obligación,Identificador estable del reconocimiento de deuda,A,64,,,,,PK; no nulo; inmutable,
 ,2,,,OblSolCod,Token de alta,Identificador opaco de solicitud para reintentos,A,64,,,,,Identificador único de solicitud de alta (idempotencia).,No sustituye identidad documental
 ,3,,FK,PrvCod,Proveedor,Contraparte a la que se reconoce la obligación,A,64,,,,,FK local → F1M_PROVEEDOR.PrvCod; parte de identidad documental.,
 ,4,,FK,DocTipCod,Tipo de comprobante,Tipo documental del sustento aceptado,A,32,,,,,FK local → F1Z_TIPO_COMPROBANTE.DocTipCod; parte de identidad documental.,
-,5,,,OblDocSer,Serie comprobante,Serie canónica o texto vacío en tipo sin serie,A,64,,,,,Serie canónica obligatoria salvo documentos sin serie.,Conservar ceros y guiones significativos.
-,6,,,OblDocNum,Número comprobante,Número canónico del documento sustentatorio,A,64,,,,,Número canónico obligatorio; conservar ceros a la izquierda.,"Clave documental conjunta con proveedor, tipo y serie."
+,5,,,OblDocSer,Serie comprobante,Serie canónica del documento sustentatorio,A,64,,,,,Puede quedar vacía si DocReqSer = FALSE.,Conservar ceros y guiones significativos.
+,6,,,OblDocNum,Número comprobante,Número canónico del documento sustentatorio,A,64,,,,,Número canónico obligatorio; conservar ceros a la izquierda.,"Parte de la clave documental con proveedor, tipo y serie. Unicidad cuando OblEst = REGISTRADA."
 ,7,,,OblFecEmi,Fecha de emisión,Fecha civil válida del comprobante,A,10,,,,,Fecha real AAAA-MM-DD; tipo físico DATE.,
 ,8,,,OblFecVen,Fecha vencimiento,Única fecha civil de exigibilidad,A,10,,,,,Fecha real AAAA-MM-DD; igual o posterior a emisión.,
-,9,,FK,MonCod,Moneda,Moneda del importe reconocido,A,3,,,PEN,,FK local → F1Z_MONEDA.MonCod; sin conversión de moneda.,
+,9,,FK,MonCod,Moneda,Moneda del importe reconocido,A,3,,,PEN / USD,,FK local → F1Z_MONEDA.MonCod.,Sin conversión cambiaria en HU-01.
 ,10,,,OblImp,Importe obligación,Valor monetario reconocido sin almacenaje de saldo,N,14,2,,,"0,01 a 999 999 999 999,99","Importe > 0; exacto, hasta 2 decimales; NUMERIC(14,2).",
-,11,,,OblRegIns,Instante de registro,Momento de aceptación generado por el servidor,A,35,,,,,Instante de registro con zona horaria; TIMESTAMPTZ.,
-,12,,,OblRegAct,Actor del registro,Sujeto autenticado que reconoce la obligación,A,128,,,,,Identificador de usuario o servicio que registró la obligación.,
+,11,,,OblCon,Concepto,Glosa comercial de la obligación.,A,500,,,,,Texto opcional. Valor por defecto vacío.,
+,12,,,OblEst,Estado,Estado de registro o anulación de la obligación.,A,16,,,REGISTRADA / ANULADA,,Valor por defecto REGISTRADA.,Solo REGISTRADA participa en la unicidad documental.
+,13,,,OblAnuMot,Motivo de anulación,Justificación de la anulación.,A,500,,,,,Vacío en REGISTRADA y obligatorio en ANULADA.,
+,14,,,OblAnuIns,Instante de anulación,Momento de anulación con zona horaria.,A,35,,,,,Nulo en REGISTRADA y obligatorio en ANULADA.,Tipo físico TIMESTAMPTZ.
+,15,,,OblAnuAct,Actor de anulación,Identificador del usuario o servicio que anula la obligación.,A,128,,,,,Vacío en REGISTRADA y obligatorio en ANULADA.,
+,16,,,OblRegIns,Instante de registro,Momento de aceptación generado por el servidor,A,35,,,,,Instante de registro con zona horaria; TIMESTAMPTZ.,
+,17,,,OblRegAct,Actor del registro,Sujeto autenticado que reconoce la obligación,A,128,,,,,Identificador de usuario o servicio que registró la obligación.,
 F1T_PAGO,0,,,,PAGO,Pago registrado y aplicado a una obligación por pagar.,,,,,,,Inicio de entidad (Ord=0).,Permite pagos parciales de deuda; cada pago tiene un único destino.
 ,1,,K,PagCod,Código pago,Identificador estable del pago registrado,A,64,,,,,Clave primaria; código único e inmutable del pago.,
 ,2,,,PagSolCod,Token de pago,Clave idempotente del comando de pago,A,64,,,,,Identificador único de solicitud de pago (idempotencia).,
@@ -40,6 +45,7 @@ F1T_REVERSO_PAGO,0,,,,REVERSO DE PAGO,"Registro de la reversión íntegra de un 
 ,4,,,RevRegIns,Instante reversión,Fecha/hora efectiva del registro de reverso,A,35,,,,,Instante de registro con zona horaria; TIMESTAMPTZ.,
 ,5,,,RevRegAct,Actor reversión,Identidad autorizada para revertir,A,128,,,,,Identificador del usuario autorizado para revertir.,
 F1T_REF_COMPRA,0,,,,REFERENCIA A COMPRAS,Identificadores de recursos de Compras asociados a una obligación.,,,,,,,Inicio de entidad (Ord=0).,No almacena cantidades de compra; su validación requiere contrato con Compras.
-,1,,K,OblCod,Obligación vinculada,Deuda que conserva referencias a Compras,A,64,,,,,Componente de PK y FK local → F1T_OBLIGACION.OblCod.,Key=K; función FK mixta en Condiciones
-,2,,K,RefTip,Tipo de recurso,Categoría del recurso externo de Compras,A,32,,,OC / OC_LINEA / RECEPCION / RECEPCION_LINEA / CONFORMIDAD,,Componente de PK; tipo de recurso externo de Compras.,
-,3,,K,RefExt,Identificador externo,ID opaco estable del recurso en Compras,A,128,,,,,Componente de PK; identificador estable del recurso en Compras.,Referencia externa; sin FK física ni cantidades asociadas.
+,1,,K,id,Identificador interno,Clave primaria sustituta de la referencia en Django ORM.,N,19,0,,,,BIGINT de generación automática.,Campo BigAutoField.
+,2,,FK,OblCod,Obligación vinculada,Deuda que conserva referencias a Compras,A,64,,,,,FK local → F1T_OBLIGACION.OblCod.,"Parte de la terna única (OblCod, RefTip, RefExt) mediante uq_ref_compra_pk."
+,3,,,RefTip,Tipo de recurso,Categoría del recurso externo de Compras,A,32,,,OC / OC_LINEA / RECEPCION / RECEPCION_LINEA / CONFORMIDAD,,Parte de la terna única.,
+,4,,,RefExt,Identificador externo,ID opaco estable del recurso en Compras,A,128,,,,,Parte de la terna única.,Referencia externa sin FK física ni cantidades asociadas.
