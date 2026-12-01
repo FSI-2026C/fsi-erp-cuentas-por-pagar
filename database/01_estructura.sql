@@ -1,8 +1,9 @@
--- Referencia documental — no ejecutar directamente.
--- Origen: python manage.py sqlmigrate cuentas_por_pagar 0001_initial
--- Aplicar la estructura con: python manage.py migrate
--- Fecha de obtención: 2026-11-17
+-- Referencia documental generada con: python manage.py sqlmigrate cuentas_por_pagar
+-- No sustituye a manage.py migrate ni se edita manualmente.
 
+-- =============================================================================
+-- Migración: cuentas_por_pagar 0001_initial
+-- =============================================================================
 BEGIN;
 --
 -- Create model Banco
@@ -102,4 +103,55 @@ CREATE INDEX "f1t_ref_compra_obl_cod_1e73bcb5" ON "f1t_ref_compra" ("obl_cod");
 CREATE INDEX "f1t_ref_compra_obl_cod_1e73bcb5_like" ON "f1t_ref_compra" ("obl_cod" varchar_pattern_ops);
 CREATE INDEX "f1t_obligacion_doc_tip_cod_4ae95041" ON "f1t_obligacion" ("doc_tip_cod");
 CREATE INDEX "f1t_obligacion_doc_tip_cod_4ae95041_like" ON "f1t_obligacion" ("doc_tip_cod" varchar_pattern_ops);
+COMMIT;
+
+-- =============================================================================
+-- Migración: cuentas_por_pagar 0002_estado_anulacion_concepto
+-- =============================================================================
+BEGIN;
+--
+-- Remove constraint uq_obligacion_comprobante from model obligacion
+--
+ALTER TABLE "f1t_obligacion" DROP CONSTRAINT "uq_obligacion_comprobante";
+--
+-- Add field obl_anu_act to obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD COLUMN "obl_anu_act" varchar(128) DEFAULT '' NOT NULL;
+ALTER TABLE "f1t_obligacion" ALTER COLUMN "obl_anu_act" DROP DEFAULT;
+--
+-- Add field obl_anu_ins to obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD COLUMN "obl_anu_ins" timestamp with time zone NULL;
+--
+-- Add field obl_anu_mot to obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD COLUMN "obl_anu_mot" varchar(500) DEFAULT '' NOT NULL;
+ALTER TABLE "f1t_obligacion" ALTER COLUMN "obl_anu_mot" DROP DEFAULT;
+--
+-- Add field obl_con to obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD COLUMN "obl_con" varchar(500) DEFAULT '' NOT NULL;
+ALTER TABLE "f1t_obligacion" ALTER COLUMN "obl_con" DROP DEFAULT;
+--
+-- Add field obl_est to obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD COLUMN "obl_est" varchar(16) DEFAULT 'REGISTRADA' NOT NULL;
+ALTER TABLE "f1t_obligacion" ALTER COLUMN "obl_est" DROP DEFAULT;
+--
+-- Add field doc_req_ser to tipocomprobante
+--
+ALTER TABLE "f1z_tipo_comprobante" ADD COLUMN "doc_req_ser" boolean DEFAULT true NOT NULL;
+ALTER TABLE "f1z_tipo_comprobante" ALTER COLUMN "doc_req_ser" DROP DEFAULT;
+--
+-- Create constraint uq_obligacion_comprobante_vigente on model obligacion
+--
+CREATE UNIQUE INDEX "uq_obligacion_comprobante_vigente" ON "f1t_obligacion" ("prv_cod", "doc_tip_cod", "obl_doc_ser", "obl_doc_num") WHERE "obl_est" = 'REGISTRADA';
+--
+-- Create constraint ck_obligacion_estado_valido on model obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD CONSTRAINT "ck_obligacion_estado_valido" CHECK ("obl_est" IN ('REGISTRADA', 'ANULADA'));
+--
+-- Create constraint ck_obligacion_anulacion_coherente on model obligacion
+--
+ALTER TABLE "f1t_obligacion" ADD CONSTRAINT "ck_obligacion_anulacion_coherente" CHECK ((("obl_anu_act" = '' AND "obl_anu_ins" IS NULL AND "obl_anu_mot" = '' AND "obl_est" = 'REGISTRADA') OR ("obl_anu_ins" IS NOT NULL AND "obl_est" = 'ANULADA' AND NOT ("obl_anu_mot" = '') AND NOT ("obl_anu_act" = ''))));
 COMMIT;
