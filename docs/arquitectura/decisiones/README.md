@@ -28,3 +28,4 @@ Cada registro sigue esta estructura:
 | Código | Título | Estado | Fecha |
 |---|---|---|---|
 | [ADR-001](ADR-001-monolito-modular-django.md) | Monolito modular en Django por módulo | Confirmada por el equipo | 2026-12-01 |
+| [ADR-002](ADR-002-integridad-restricciones-postgresql.md) | Integridad delegada en restricciones PostgreSQL | Aceptada — implementada en el módulo | 2026-12-01 |
