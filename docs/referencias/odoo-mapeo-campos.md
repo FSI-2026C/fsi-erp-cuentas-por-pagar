@@ -4,7 +4,7 @@
 **Tarea:** [T-06 (#7)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/7)  
 **Base de referencia:** [odoo-primer-crud.md](odoo-primer-crud.md), [models.py](../../backend/cuentas_por_pagar/models.py) y [diccionario de datos](../diccionario/README.md)
 
-Este documento traduce el modelo de facturas de proveedor de **Odoo 17.0** (`account.move` con subtipo `in_invoice`) a las entidades implementadas en el módulo de Cuentas por Pagar (`F1T_OBLIGACION` y `F1M_PROVEEDOR`), distinguiendo los campos adoptados, los adaptados a reglas locales y los excluidos del alcance de HU-01.
+Este documento traduce el modelo de facturas de proveedor de **Odoo 17.0** (`account.move` con subtipo `in_invoice`) a las entidades implementadas en el módulo de Cuentas por Pagar (`F1T_OBLIGACION`, `F1M_PROVEEDOR` y `F1T_REF_COMPRA`), distinguiendo los campos adoptados, los adaptados a reglas locales y los excluidos del alcance de HU-01.
 
 ---
 
@@ -87,3 +87,24 @@ Mientras Odoo 17.0 combina el ciclo contable (`state`) con un campo de pago (`pa
 - **Sin etapa de borrador ni eliminación física:** en CxP no existe `draft` ni `unlink`; toda obligación registrada conserva su historia en base de datos.
 - **Anulación definitiva vs. *Reset to Draft* / Nota de crédito:** en CxP `ANULADA` bloquea cualquier modificación o reapertura y libera la tupla `(proveedor, tipo_comprobante, obl_doc_ser, obl_doc_num)` en el índice parcial `uq_obligacion_comprobante_vigente` para permitir reingresar el comprobante con un nuevo registro.
 - **Alcance en HU-01 para pagos:** aunque `estado_pago` existe en el modelo y en la respuesta de lectura, en HU-01 no se registran pagos (`F1T_PAGO` permanece reservada para un incremento posterior), por lo que toda obligación `REGISTRADA` figura con `estado_pago = "PENDIENTE"` y `NO_APLICA` al anularse.
+
+---
+
+## 5. Mapeo de referencias de compra (`invoice_origin` / OC → `F1T_REF_COMPRA`)
+
+En la Captura 3 de [odoo-primer-crud.md](odoo-primer-crud.md#3-captura-3-vista-de-detalle-y-estados-de-una-factura) se observa cómo una factura de proveedor en Odoo se vincula con la orden de compra de origen (`Purchase Orders / P00016`). Odoo implementa ese vínculo combinando un campo textual de origen en cabecera (`invoice_origin`) con relaciones directas por línea hacia el módulo de Compras e Inventario (`purchase.order.line` y `stock.picking`) para realizar emparejamiento por cantidades (*3-way matching*).
+
+En Cuentas por Pagar, al operar de manera desacoplada del módulo de Compras en HU-01, esa trazabilidad se modela mediante la tabla satélite `RefCompra` (`f1t_ref_compra` / `F1T_REF_COMPRA`), sin llaves foráneas físicas ni almacenamiento de cantidades:
+
+| Concepto en Odoo 17.0 | Representación en `RefCompra` (`f1t_ref_compra`) | Nemotécnico en diccionario | Comentario técnico |
+|---|---|---|---|
+| Código de orden de origen en `account.move.invoice_origin` (ej. `P00016`) | `ref_tip = "OC"`, `ref_ext = "<código>"` | `RefTip`, `RefExt` | Permite vincular una o varias órdenes de compra a una obligación (`obligacion` → `OblCod`). |
+| Línea de orden de compra (`purchase.order.line`) | `ref_tip = "OC_LINEA"`, `ref_ext = "<id>"` | `RefTip`, `RefExt` | Reservado para trazabilidad granular cuando se acuerde contrato con Compras. |
+| Recepción de almacén (`stock.picking`) | `ref_tip = "RECEPCION"`, `ref_ext = "<id>"` | `RefTip`, `RefExt` | Identificador opaco externo; CxP no administra recepciones físicas. |
+| Movimiento/línea de recepción (`stock.move`) | `ref_tip = "RECEPCION_LINEA"`, `ref_ext = "<id>"` | `RefTip`, `RefExt` | Preparado para enlace por línea sin acoplar esquemas. |
+| Validación o conformidad de compra | `ref_tip = "CONFORMIDAD"`, `ref_ext = "<id>"` | `RefTip`, `RefExt` | Contemplado en `TIPO_RECURSO_CHOICES` como tipo válido en `F1T_REF_COMPRA`. |
+
+### Restricciones y diferencia de alcance
+
+- **Clave sustituta y unicidad (`RE_RefKComp`):** `RefCompra` utiliza `id` (`BigAutoField`) como clave primaria sustituta y garantiza mediante `uq_ref_compra_pk` que la terna `(obligacion, ref_tip, ref_ext)` no se repita, además de indexar `(ref_tip, ref_ext)` con `ix_ref_compra_tipo_ext`.
+- **Sin *3-way matching* ni cantidades en HU-01 (`RE_RefCuant`):** `F1T_REF_COMPRA` guarda identificadores externos opacos de forma opcional. La validación de existencia, obligatoriedad por tipo de gasto y conciliación por cantidades con el módulo de Compras quedan **pendientes de contrato bilateral** con dicho equipo.
