@@ -46,3 +46,44 @@ Los siguientes elementos observados en el formulario de Odoo 17.0 ([odoo-primer-
 - **`date` (*Accounting Date*) y `journal_id` (*Journal*):** pertenecen a la imputación contable y libros diarios, responsabilidad del módulo **Motor Contable**.
 - **`invoice_line_ids` (cuenta contable, impuestos, cantidad, precio unitario por línea):** no se desagregan en HU-01 para evitar complejidad contable y analítica innecesaria en el primer CRUD.
 - **Tasas de cambio y diferencial cambiario:** CxP opera en `PEN` o `USD` sin conversión interna (`RE_MonPEN`).
+
+---
+
+## 4. Mapeo de estados de factura, vencimiento y pago
+
+Mientras Odoo 17.0 combina el ciclo contable (`state`) con un campo de pago (`payment_state`) y evalúa el vencimiento en vista, CxP separa tres dimensiones independientes en `Obligacion`:
+
+1. **`obl_est` (`OblEst`, persistido):** estado formal de la obligación (`REGISTRADA` o `ANULADA`).
+2. **`condicion_vencimiento` (calculado):** se determina dinámicamente comparando `obl_fec_ven` con la fecha local (`America/Lima`).
+3. **`estado_pago` (derivado):** se calcula a partir de los pagos efectivos sin reverso registrados en `F1T_PAGO`.
+
+### 4.1 Estado del documento (`state` → `obl_est`)
+
+| Estado en Odoo 17.0 (`account.move.state`) | Comportamiento en Odoo | Equivalente en CxP (`obl_est`) | Comportamiento implementado en CxP |
+|---|---|---|---|
+| `draft` (Borrador) | Editable libremente; admite eliminación física (`unlink`) y no genera obligación exigible. | Sin estado borrador | Las obligaciones se crean directamente como `REGISTRADA`. |
+| `posted` (Publicado) | Obligación confirmada con secuencia asignada; puede volver a `draft` según permisos/configuración (*Reset to Draft*). | `REGISTRADA` | Obligación vigente; admite edición controlada (protegiendo `proveedor`, `moneda` y `obl_imp` según `RE_OblInmut`). |
+| `cancel` (Cancelado) | Puede restablecerse a `draft` o eliminarse si no tiene asientos encadenados; la anulación formal usa nota de crédito. | `ANULADA` | Anulación lógica irrevocable con `obl_anu_mot`, `obl_anu_ins` y `obl_anu_act`; no admite edición, reactivación ni `DELETE`. |
+
+### 4.2 Condición de vencimiento (`condicion_vencimiento`)
+
+| Situación en Odoo 17.0 | Condición en CxP (`condicion_vencimiento`) | Regla de evaluación |
+|---|---|---|
+| `state == 'posted'` y `invoice_date_due >= hoy` | `VIGENTE` | `obl_est == "REGISTRADA"` y `obl_fec_ven >= fecha_local`. |
+| `state == 'posted'` y `invoice_date_due < hoy` (filtro *Vencidas*) | `VENCIDA` | `obl_est == "REGISTRADA"` y `obl_fec_ven < fecha_local`. |
+| `state == 'cancel'` o `draft` | `NO_APLICA` | `obl_est == "ANULADA"`. |
+
+### 4.3 Estado de pago (`payment_state` → `estado_pago`)
+
+| Valor en Odoo 17.0 (`payment_state`) | Equivalente en CxP (`estado_pago`) | Regla de cálculo en `Obligacion` |
+|---|---|---|
+| `not_paid` (*No pagado*) | `PENDIENTE` | `obl_est == "REGISTRADA"` y suma de pagos sin reverso `<= 0.00`. |
+| `partial` (*Parcial*) | `PARCIAL` | `obl_est == "REGISTRADA"` y `0.00 < total_pagado < obl_imp`. |
+| `in_payment` / `paid` (*Pagado*) | `PAGADA` | `obl_est == "REGISTRADA"` y `total_pagado >= obl_imp`. |
+| `reversed` o documento cancelado | `NO_APLICA` | `obl_est == "ANULADA"` (el saldo calculado es `"0.00"`). |
+
+### 4.4 Diferencias explícitas entre Odoo 17.0 y CxP
+
+- **Sin etapa de borrador ni eliminación física:** en CxP no existe `draft` ni `unlink`; toda obligación registrada conserva su historia en base de datos.
+- **Anulación definitiva vs. *Reset to Draft* / Nota de crédito:** en CxP `ANULADA` bloquea cualquier modificación o reapertura y libera la tupla `(proveedor, tipo_comprobante, obl_doc_ser, obl_doc_num)` en el índice parcial `uq_obligacion_comprobante_vigente` para permitir reingresar el comprobante con un nuevo registro.
+- **Alcance en HU-01 para pagos:** aunque `estado_pago` existe en el modelo y en la respuesta de lectura, en HU-01 no se registran pagos (`F1T_PAGO` permanece reservada para un incremento posterior), por lo que toda obligación `REGISTRADA` figura con `estado_pago = "PENDIENTE"` y `NO_APLICA` al anularse.
