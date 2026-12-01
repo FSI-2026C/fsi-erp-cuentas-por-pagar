@@ -19,7 +19,7 @@ El esquema de datos ya reserva las tablas `F1T_PAGO`, `F1Z_MEDIO_PAGO` y `F1Z_BA
 
 - **Objetivo:** Como usuario de Tesorería / Cuentas por Pagar, quiero registrar pagos totales o parciales contra una obligación en estado `REGISTRADA` para reducir su saldo pendiente de forma exacta y auditable.
 - **Alcance funcional propuesto:**
-  - Aplicación íntegra de cada pago a una sola obligación, admitiendo pagos parciales sucesivos hasta cubrir el importe (`RE_PagInt`, `RE_PagDestino`).
+  - Aplicación íntegra de cada pago a una sola obligación, admitiendo pagos parciales sucesivos hasta cubrir el importe (`RE_PagInt`, `RE_PagSaldo`, `RE_PagDestino`).
   - Exigencia de coincidencia estricta entre la moneda del pago y la moneda de la obligación (`RE_MonCoin`).
   - Control de saldo disponible bajo concurrencia para evitar sobrepagos (`RE_PagSaldo`, `RE_PagConcur`, `RE_PagAtom`).
   - Validación de importe positivo y fecha de pago no anterior a la fecha de emisión del comprobante (`RE_PagImpPos`, `RE_PagFecVal`).
@@ -33,3 +33,24 @@ El esquema de datos ya reserva las tablas `F1T_PAGO`, `F1Z_MEDIO_PAGO` y `F1Z_BA
   - Listado cronológico de pagos por obligación dentro de la ficha de detalle.
   - Consulta consolidada de obligaciones con saldo pendiente próximo a vencer.
   - Administración de los catálogos `F1Z_MEDIO_PAGO` y `F1Z_BANCO` (habilitación/inactivación sin afectar pagos previos).
+
+---
+
+## 2. Propuesta de reversos de pago y conciliación bancaria (fuera de HU-01)
+
+### HU-04 (Propuesta) — Revertir pagos erróneos de forma íntegra
+
+- **Objetivo:** Como supervisor autorizado de Cuentas por Pagar, quiero revertir íntegramente un pago registrado por error sin eliminar su registro para recomponer el saldo exigible de la obligación y preservar la pista de auditoría.
+- **Alcance funcional propuesto (`F1T_REVERSO_PAGO`):**
+  - Reversión íntegra vinculada a un único pago (`RE_RevPagPK`), admitiendo como máximo un reverso por pago y prohibiendo revertir un reverso (`RE_RevUnico`).
+  - Exclusión automática del pago revertido en el cálculo de `total_pagado`, `saldo` y `estado_pago` de la obligación (`RE_RevEfect`).
+  - Exigencia de motivo obligatorio (`RE_RevMot`), autorización restringida por rol (`RE_RevPerm`) e idempotencia mediante `RevSolCod` (`RE_RevIdem`).
+  - Al revertirse el último pago vigente de una obligación, esta vuelve a estar habilitada para edición documental o anulación lógica si el negocio lo requiere.
+
+### HU-05 (Propuesta) — Conciliación bancaria referencial de transferencias
+
+- **Objetivo:** Como responsable de Tesorería / Cuentas por Pagar, quiero contrastar las transferencias registradas con los movimientos bancarios reportados para validar que la referencia bancaria (`PagRefBan`) corresponda a un desembolso confirmado.
+- **Alcance funcional propuesto:**
+  - Definición del ámbito de unicidad de `PagRefBan` por banco y fecha en coordinación con el módulo o fuente bancaria correspondiente.
+  - Reporte de pagos por transferencia pendientes de verificación o con discrepancia entre referencia bancaria e importe.
+  - El catálogo `F1Z_BANCO` continúa siendo referencial y no sustituye una contabilidad de cuentas bancarias salvo ampliación explícita de alcance.
