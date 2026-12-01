@@ -6,9 +6,10 @@ Tablas Referenciales,Ord,Sec,Key,Nemotécnico,Nombre,Descripción,Tipo,Long,Dec,
 F1Z_TIPO_COMPROBANTE,0,,,,TIPO DE COMPROBANTE,Tipos documentales empleados para identificar el comprobante de una obligación.,,,,,,,Inicio de entidad (Ord=0).,Permite establecer si el documento requiere serie.
 ,1,,K,DocTipCod,Código tipo comprobante,Código estable del tipo de sustento,A,32,,,,,Clave primaria del tipo de comprobante; único y obligatorio.,
 ,2,,,DocTipDes,Descripción tipo,Nombre del tipo de comprobante,A,200,,,,,Descripción obligatoria; no única.,
-,3,,,DocTipEstReg,Estado de registro,Estado del catálogo de tipos,A,1,,,A / I / *,,Estado A/I/*; solo tipos habilitados para nuevas operaciones.,
-F1Z_MONEDA,0,,,,MONEDA,Monedas utilizadas para registrar obligaciones.,,,,,,,Inicio de entidad (Ord=0).,Los pagos se expresan en la moneda de la obligación; operación inicial en PEN.
-,1,,K,MonCod,Código moneda,Código estable de moneda,A,3,,,PEN,,Clave primaria; código alfabético de tres caracteres.,
+,3,,,DocReqSer,Requiere serie,Indica si el tipo de comprobante exige una serie.,BOOLEAN,,,,TRUE / FALSE,,Valor por defecto TRUE.,FALSE permite registrar la serie vacía.
+,4,,,DocTipEstReg,Estado de registro,Estado del catálogo de tipos,A,1,,,A / I / *,,Estado A/I/*; solo tipos habilitados para nuevas operaciones.,
+F1Z_MONEDA,0,,,,MONEDA,Monedas utilizadas para registrar obligaciones.,,,,,,,Inicio de entidad (Ord=0).,Operación en PEN y USD sin conversión cambiaria en HU-01. Cada pago se expresa en la moneda de la obligación.
+,1,,K,MonCod,Código moneda,Código estable de moneda,A,3,,,PEN / USD,,Clave primaria de tres caracteres alfabéticos.,
 ,2,,,MonDes,Descripción moneda,Nombre legible de la moneda,A,200,,,,,Descripción no vacía; no única.,
 ,3,,,MonEstReg,Estado de registro,Estado del código monetario,A,1,,,A / I / *,,Estado A/I/*; moneda activa para nuevas obligaciones.,
 F1Z_MEDIO_PAGO,0,,,,MEDIO DE PAGO,Medios utilizados en el registro de pagos.,,,,,,,Inicio de entidad (Ord=0).,Las transferencias requieren banco y referencia.
