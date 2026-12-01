@@ -6,6 +6,9 @@ __pycache__/
 .venv/
 venv/
 env/
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Django
 *.log
@@ -15,11 +18,13 @@ staticfiles/
 
 # Environment
 .env
-.env.local
+.env.*
+!.env.example
 
-# Node / frontend (futuro)
+# Node / frontend
 node_modules/
 dist/
+coverage/
 
 # IDE
 .vscode/
