@@ -39,3 +39,14 @@ VALUES
     ('SCOTIABANK', 'Scotiabank Perú', 'A')
 ON CONFLICT (ban_cod) DO NOTHING;
 
+-- 5. Maestro local de proveedores ficticios de prueba
+INSERT INTO f1m_proveedor (prv_cod, prv_doc_tip, prv_doc_num, prv_nom, prv_est_reg)
+VALUES
+    ('PRV-001', '6', '20900123451', 'Distribuidora del Sur S.A.C.', 'A'),
+    ('PRV-002', '6', '20900234562', 'Tecnología Andina S.R.L.', 'A'),
+    ('PRV-003', '6', '20900345673', 'Papelería San Francisco S.A.C.', 'A'),
+    ('PRV-004', '6', '20900456784', 'Servicios Integrales Arequipa S.A.C.', 'A'),
+    ('PRV-005', '6', '20900567895', 'Equipamiento del Pacífico S.A.', 'A'),
+    ('PRV-006', '1', '40123456', 'Consultoría Técnica Prueba (Inactivo)', 'I')
+ON CONFLICT (prv_cod) DO NOTHING;
+
