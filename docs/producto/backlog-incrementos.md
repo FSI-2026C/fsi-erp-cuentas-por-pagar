@@ -54,3 +54,21 @@ El esquema de datos ya reserva las tablas `F1T_PAGO`, `F1Z_MEDIO_PAGO` y `F1Z_BA
   - Definición del ámbito de unicidad de `PagRefBan` por banco y fecha en coordinación con el módulo o fuente bancaria correspondiente.
   - Reporte de pagos por transferencia pendientes de verificación o con discrepancia entre referencia bancaria e importe.
   - El catálogo `F1Z_BANCO` continúa siendo referencial y no sustituye una contabilidad de cuentas bancarias salvo ampliación explícita de alcance.
+
+---
+
+## 3. Dependencias funcionales con otros módulos del ERP
+
+La operación integrada del módulo de Cuentas por Pagar requiere acuerdos explícitos con otros equipos del ERP. **Ninguna de estas integraciones sustituye la autonomía de HU-01 hasta su formalización bilateral.**
+
+| Módulo externo | Objeto de dependencia funcional | Estado | Responsabilidad fuera de Cuentas por Pagar |
+|---|---|---|---|
+| **Compras (`ERP_Mostrito_Modulo_Compras`)** | Fuente maestra de proveedores, obligatoriedad de referencia a orden de compra (`OC`, `OC_LINEA`, `RECEPCION`, `RECEPCION_LINEA`, `CONFORMIDAD`), validación de saldo por facturar y conciliación por cantidades (`RE_RefCuant`). | **Pendiente de acuerdo bilateral** | Emisión, aprobación y anulación de órdenes de compra, gestión de recepciones y conformidades. |
+| **Control de Activos** | Identificación de obligaciones vinculadas a compras patrimoniales frente a gastos corrientes y notificación de alta o anulación de obligaciones con impacto en activos fijos. | **Pendiente de acuerdo bilateral** | Alta patrimonial, clasificación de bienes, depreciación y control físico de activos. |
+| **Motor Contable** | Esquema de proyección de obligaciones, pagos y reversos para contabilización automática de provisiones, egresos e impuestos. | **Pendiente de acuerdo bilateral** | **Los asientos contables, cuentas del plan contable, impuestos y libros corresponden exclusivamente al Motor Contable.** |
+
+### Puntos por cerrar en acuerdos bilaterales
+
+1. **Con Compras:** confirmar si el maestro de proveedores será sincronizado desde Compras o consultado de forma federada, qué tipos de gasto exigen orden de compra previa y qué módulo actualiza el estado de facturación de la orden (`RE_RefExt`, `RE_RefCuant`).
+2. **Con Control de Activos:** acordar qué atributos de identificación comercial y de referencia de compra necesita consumir cuando una obligación corresponde a adquisición de activo fijo.
+3. **Con Motor Contable:** definir los eventos y campos mínimos que requiere para generar los asientos de provisión de obligación, cancelación por pago y reversión, sin trasladar lógica de asientos contables al módulo de Cuentas por Pagar.
