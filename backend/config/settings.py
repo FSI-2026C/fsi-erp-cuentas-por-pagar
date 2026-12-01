@@ -2,13 +2,17 @@ from pathlib import Path
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def _split_csv(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
 
 SECRET_KEY = os.environ["SECRET_KEY"]
-DEBUG = os.getenv("DEBUG", "False") == "True"
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost").split(",")
+DEBUG = os.getenv("DEBUG", "False").strip().lower() in {"1", "true", "yes"}
+ALLOWED_HOSTS = _split_csv(os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1"))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -17,11 +21,9 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Paquetes externos
     "rest_framework",
     "corsheaders",
     "drf_spectacular",
-    # App del módulo
     "cuentas_por_pagar",
 ]
 
@@ -82,8 +84,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# CORS
-CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+CORS_ALLOWED_ORIGINS = _split_csv(
+    os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+)
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -92,5 +95,12 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "ERP FSI — Cuentas por Pagar",
     "DESCRIPTION": "API del módulo de Cuentas por Pagar. Primer incremento: CRUD de obligaciones.",
-    "VERSION": "0.1.0",
+    "VERSION": "0.2.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Configuración de integración externa (modo por defecto: SIMULADO)
+INTEGRACION_COMPRAS_MODO = os.getenv("INTEGRACION_COMPRAS_MODO", "SIMULADO").strip().upper()
+COMPRAS_BASE_URL = os.getenv("COMPRAS_BASE_URL", "").strip()
+COMPRAS_TIMEOUT_SEG = float(os.getenv("COMPRAS_TIMEOUT_SEG", "5"))
+ERP_CODIGO_EMPRESA = os.getenv("ERP_CODIGO_EMPRESA", "FSI-UNSA-01").strip()
