@@ -148,3 +148,28 @@ Característica: Consulta, búsqueda y filtrado de obligaciones (CA-04)
     Entonces el listado devuelve los registros que cumplen todas las condiciones seleccionadas
     Y mantiene la paginación consistente sobre el total de coincidencias
 ```
+
+---
+
+## CA-05 — Detalle de obligación
+
+```gherkin
+Característica: Consulta del detalle completo de una obligación (CA-05)
+  Como usuario de Cuentas por Pagar
+  Quiero visualizar toda la información comercial, financiera y de auditoría de una obligación
+  Para verificar su respaldo documental y su historial completo
+
+  Escenario: Detalle de una obligación en estado REGISTRADA
+    Dado que existe una obligación en estado "REGISTRADA" con importe "12450.00" y una referencia de compra "OC-2026-0142"
+    Cuando consulto el detalle de la obligación
+    Entonces visualizo los datos del comprobante, el proveedor con su tipo y número de documento, las fechas, la moneda y el concepto
+    Y visualizo el importe, el total pagado y el saldo pendiente en formato decimal exacto con dos decimales (RE_OblEstDer)
+    Y visualizo la condición de vencimiento ("VIGENTE" o "VENCIDA") y el estado de pago derivado ("PENDIENTE", "PARCIAL" o "PAGADA")
+    Y visualizo las referencias de compra asociadas (F1T_REF_COMPRA) y los datos de auditoría de registro (actor, instante y token)
+
+  Escenario: Detalle de una obligación en estado ANULADA
+    Dado que existe una obligación en estado "ANULADA"
+    Cuando consulto el detalle de la obligación
+    Entonces visualizo el estado "ANULADA", condición de vencimiento "NO_APLICA", estado de pago "NO_APLICA" y saldo "0.00" (RE_OblEstDer)
+    Y visualizo el bloque de auditoría de anulación con el motivo, el actor e instante en que fue anulada (RE_OblAnuCoh)
+```
