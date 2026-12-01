@@ -243,3 +243,33 @@ Característica: Anulación lógica irreversible de obligaciones (CA-07)
     Cuando intento anularla nuevamente o reactivarla
     Entonces el sistema rechaza la operación manteniendo la irreversibilidad de la anulación lógica
 ```
+
+---
+
+## CA-08 — Datos referenciales
+
+```gherkin
+Característica: Administración de datos referenciales y maestro local de proveedores (CA-08)
+  Como usuario de Cuentas por Pagar
+  Quiero administrar el maestro local de proveedores y consultar los catálogos habilitados
+  Para registrar obligaciones sobre datos referenciales consistentes sin perder historial
+
+  Escenario: Alta de proveedor con RUC o DNI válido conservando ceros iniciales
+    Cuando registro un proveedor con tipo "6" (RUC) de 11 dígitos o tipo "1" (DNI) de 8 dígitos incluyendo ceros iniciales
+    Entonces el sistema crea el proveedor con estado "A" (Activo) y conserva exactamente los ceros iniciales del número de documento (RE_PrvIdUni)
+
+  Escenario: Rechazo de proveedor con identidad duplicada o formato inválido
+    Dado que existe un proveedor con tipo "6" y número "20900123451"
+    Cuando intento registrar o editar otro proveedor con el mismo par (tipo, número) o con longitud de RUC/DNI incorrecta
+    Entonces el sistema rechaza la operación protegiendo la unicidad de identidad documental (RE_PrvIdUni, RE_PrvIdent)
+
+  Escenario: Inactivación de un proveedor con obligaciones históricas
+    Dado que un proveedor "PRV-006" tiene obligaciones previamente registradas
+    Cuando el proveedor pasa a estado "I" (Inactivo)
+    Entonces sus obligaciones previas permanecen intactas y consultables (RE_PrvEst)
+    Y el sistema impide registrar nuevas obligaciones para ese proveedor mientras siga inactivo
+
+  Escenario: Consulta de catálogos SUNAT habilitados
+    Cuando consulto los catálogos locales F1Z_TIPO_COMPROBANTE y F1Z_MONEDA
+    Entonces el sistema expone las entradas habilitadas ("A") incluyendo si el tipo de comprobante requiere serie (DocReqSer) y las monedas habilitadas ("PEN" y "USD")
+```
