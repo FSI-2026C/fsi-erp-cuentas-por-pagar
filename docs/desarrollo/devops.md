@@ -32,3 +32,28 @@ Establecer un entorno local reproducible para Backend (Python 3.12, Django, DRF,
 
 *Nota sobre Docker:* Se evaluó Docker Compose como alternativa opcional, pero dado que los demás módulos del ERP trabajan en repositorios independientes y el entorno local acordado ejecuta PostgreSQL, Python `venv` y Node `npm` de forma directa, se mantiene la configuración nativa para evitar duplicidad operativa en HU-01.
 
+## 3. Componentes y archivos relevantes
+
+| Archivo | Función |
+|---|---|
+| `backend/.env.example` | Plantilla de configuración del servidor Django, PostgreSQL e integración. |
+| `frontend/.env.example` | Plantilla de URL base de la API REST para Vite. |
+| `.gitignore` | Exclusión de `.env`, `.env.*` (salvo `.env.example`), `.venv/`, `node_modules/` y `dist/`. |
+| `docs/desarrollo/devops.md` | Seguimiento de configuración de entornos, CI y preparación de pruebas. |
+
+## 4. Consideraciones para la integración
+
+- Las variables `INTEGRACION_COMPRAS_MODO`, `COMPRAS_BASE_URL` y `COMPRAS_TIMEOUT_SEG` en `backend/.env.example` y `backend/config/settings.py` permiten conmutar de modo `SIMULADO` a `HTTP` sin modificar el código del módulo cuando el servicio de Compras esté desplegado.
+- Si el equipo adopta Docker Compose o autenticación centralizada entre módulos, deberán agregarse las variables de enlace (`AUTH_JWKS_URL` o encabezados de servicio) en `backend/.env.example`, `backend/config/settings.py` y `.github/workflows/ci.yml`.
+
+## 5. Verificaciones realizadas
+
+- Verificación de creación de `cxp_erp_fsi` en PostgreSQL 19 (`localhost:5432`) y aplicación limpia de migraciones desde `backend/.venv` (Python 3.12.14).
+- Confirmación con `git status` de que `backend/.env` y `backend/.venv/` permanecen ignorados por `.gitignore`.
+
+## 6. Registro de cambios
+
+| Fecha y hora | Cambio realizado | Archivos o componentes | Issue o commit |
+|---|---|---|---|
+| 2026-12-01 14:45 | Incorporación de plantilla de entorno para Frontend | `frontend/.env.example` | `#8` |
+| 2026-12-01 15:30 | Documentación inicial de entornos reproducibles y evaluación de Docker | `docs/desarrollo/devops.md` | `#8` |
