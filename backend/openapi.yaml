@@ -1,0 +1,1389 @@
+openapi: 3.0.3
+info:
+  title: ERP FSI — Cuentas por Pagar
+  version: 0.2.0
+  description: 'API del módulo de Cuentas por Pagar. Primer incremento: CRUD de obligaciones.'
+paths:
+  /api/catalogos/bancos/:
+    get:
+      operationId: catalogos_bancos_list
+      summary: Listar bancos
+      parameters:
+      - in: query
+        name: solo_activos
+        schema:
+          type: boolean
+          default: true
+      tags:
+      - Catálogos
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Banco'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/catalogos/medios-pago/:
+    get:
+      operationId: catalogos_medios_pago_list
+      summary: Listar medios de pago
+      parameters:
+      - in: query
+        name: solo_activos
+        schema:
+          type: boolean
+          default: true
+      tags:
+      - Catálogos
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MedioPago'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/catalogos/monedas/:
+    get:
+      operationId: catalogos_monedas_list
+      summary: Listar monedas
+      parameters:
+      - in: query
+        name: solo_activos
+        schema:
+          type: boolean
+          default: true
+      tags:
+      - Catálogos
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Moneda'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/catalogos/tipos-comprobante/:
+    get:
+      operationId: catalogos_tipos_comprobante_list
+      summary: Listar tipos de comprobante
+      parameters:
+      - in: query
+        name: solo_activos
+        schema:
+          type: boolean
+          default: true
+      tags:
+      - Catálogos
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TipoComprobante'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/obligaciones/:
+    get:
+      operationId: obligaciones_list
+      summary: Buscar obligaciones
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          enum:
+          - REGISTRADA
+          - ANULADA
+          type: string
+          minLength: 1
+        description: |-
+          * `REGISTRADA` - Registrada
+          * `ANULADA` - Anulada
+      - in: query
+        name: estado_pago
+        schema:
+          enum:
+          - PENDIENTE
+          - PARCIAL
+          - PAGADA
+          - NO_APLICA
+          type: string
+          minLength: 1
+        description: |-
+          * `PENDIENTE` - PENDIENTE
+          * `PARCIAL` - PARCIAL
+          * `PAGADA` - PAGADA
+          * `NO_APLICA` - NO_APLICA
+      - in: query
+        name: fecha_emision_desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: fecha_emision_hasta
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: fecha_vencimiento_desde
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: fecha_vencimiento_hasta
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: moneda
+        schema:
+          type: string
+          maxLength: 3
+          minLength: 1
+      - in: query
+        name: orden
+        schema:
+          enum:
+          - -obl_reg_ins
+          - obl_fec_emi
+          - -obl_fec_emi
+          - obl_fec_ven
+          - -obl_fec_ven
+          - obl_imp
+          - -obl_imp
+          type: string
+          minLength: 1
+        description: |-
+          * `-obl_reg_ins` - -obl_reg_ins
+          * `obl_fec_emi` - obl_fec_emi
+          * `-obl_fec_emi` - -obl_fec_emi
+          * `obl_fec_ven` - obl_fec_ven
+          * `-obl_fec_ven` - -obl_fec_ven
+          * `obl_imp` - obl_imp
+          * `-obl_imp` - -obl_imp
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      - in: query
+        name: proveedor
+        schema:
+          type: string
+          maxLength: 64
+          minLength: 1
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: tipo_comprobante
+        schema:
+          type: string
+          maxLength: 32
+          minLength: 1
+      - in: query
+        name: vencimiento
+        schema:
+          enum:
+          - VIGENTE
+          - VENCIDA
+          - NO_APLICA
+          type: string
+          minLength: 1
+        description: |-
+          * `VIGENTE` - VIGENTE
+          * `VENCIDA` - VENCIDA
+          * `NO_APLICA` - NO_APLICA
+      tags:
+      - Obligaciones
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedObligacionReadList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+    post:
+      operationId: obligaciones_create
+      summary: Registrar obligación o recuperar un alta idempotente
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Clave de 1 a 64 caracteres. Debe coincidir con obl_sol_cod si
+          se envían ambos.
+      tags:
+      - Obligaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObligacionCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ObligacionCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ObligacionCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObligacionRead'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObligacionRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/obligaciones/{obl_cod}/:
+    get:
+      operationId: obligaciones_retrieve
+      summary: Consultar obligación
+      parameters:
+      - in: path
+        name: obl_cod
+        schema:
+          type: string
+          title: Código obligación
+        description: Un valor único que identifique este Obligación.
+        required: true
+      tags:
+      - Obligaciones
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObligacionRead'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+    put:
+      operationId: obligaciones_update
+      summary: Actualizar campos editables de una obligación
+      parameters:
+      - in: path
+        name: obl_cod
+        schema:
+          type: string
+          title: Código obligación
+        description: Un valor único que identifique este Obligación.
+        required: true
+      tags:
+      - Obligaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObligacionUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ObligacionUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ObligacionUpdate'
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObligacionRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+    patch:
+      operationId: obligaciones_partial_update
+      summary: Modificar campos editables de una obligación
+      parameters:
+      - in: path
+        name: obl_cod
+        schema:
+          type: string
+          title: Código obligación
+        description: Un valor único que identifique este Obligación.
+        required: true
+      tags:
+      - Obligaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedObligacionUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedObligacionUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedObligacionUpdate'
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObligacionRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/obligaciones/{obl_cod}/anular/:
+    post:
+      operationId: obligaciones_anular_create
+      summary: Anular lógicamente una obligación
+      parameters:
+      - in: path
+        name: obl_cod
+        schema:
+          type: string
+          title: Código obligación
+        description: Un valor único que identifique este Obligación.
+        required: true
+      tags:
+      - Obligaciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnularObligacion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnularObligacion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnularObligacion'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObligacionRead'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/proveedores/:
+    get:
+      operationId: proveedores_list
+      summary: Buscar proveedores
+      parameters:
+      - in: query
+        name: estado
+        schema:
+          enum:
+          - A
+          - I
+          - '*'
+          type: string
+          minLength: 1
+        description: |-
+          * `A` - Activo
+          * `I` - Inactivo
+          * `*` - Reservado
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - Proveedores
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Proveedor'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+    post:
+      operationId: proveedores_create
+      summary: Registrar proveedor
+      tags:
+      - Proveedores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Proveedor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Proveedor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Proveedor'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proveedor'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/proveedores/{prv_cod}/:
+    get:
+      operationId: proveedores_retrieve
+      summary: Consultar proveedor
+      parameters:
+      - in: path
+        name: prv_cod
+        schema:
+          type: string
+          title: Código de proveedor
+        description: Un valor único que identifique este Proveedor.
+        required: true
+      tags:
+      - Proveedores
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proveedor'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+    put:
+      operationId: proveedores_update
+      summary: Actualizar proveedor
+      parameters:
+      - in: path
+        name: prv_cod
+        schema:
+          type: string
+          title: Código de proveedor
+        description: Un valor único que identifique este Proveedor.
+        required: true
+      tags:
+      - Proveedores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Proveedor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Proveedor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Proveedor'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proveedor'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+    patch:
+      operationId: proveedores_partial_update
+      summary: Modificar proveedor
+      parameters:
+      - in: path
+        name: prv_cod
+        schema:
+          type: string
+          title: Código de proveedor
+        description: Un valor único que identifique este Proveedor.
+        required: true
+      tags:
+      - Proveedores
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProveedor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProveedor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProveedor'
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proveedor'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+  /api/salud/:
+    get:
+      operationId: salud_retrieve
+      summary: Verificar la conexión con PostgreSQL
+      tags:
+      - Salud
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Salud'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+components:
+  schemas:
+    AnularObligacion:
+      type: object
+      properties:
+        motivo:
+          type: string
+          maxLength: 500
+          minLength: 10
+        actor:
+          type: string
+          default: operador.cxp
+          maxLength: 128
+      required:
+      - motivo
+    Banco:
+      type: object
+      properties:
+        ban_cod:
+          type: string
+          title: Código banco
+          maxLength: 32
+        ban_des:
+          type: string
+          title: Descripción banco
+          maxLength: 200
+        ban_est_reg:
+          allOf:
+          - $ref: '#/components/schemas/EstadoRegistroEnum'
+          title: Estado de registro
+      required:
+      - ban_cod
+      - ban_des
+      - ban_est_reg
+    CondicionVencimientoEnum:
+      enum:
+      - VIGENTE
+      - VENCIDA
+      - NO_APLICA
+      type: string
+      description: |-
+        * `VIGENTE` - VIGENTE
+        * `VENCIDA` - VENCIDA
+        * `NO_APLICA` - NO_APLICA
+    ErrorRespuesta:
+      type: object
+      properties:
+        codigo:
+          type: string
+        mensaje:
+          type: string
+        errores:
+          type: object
+          additionalProperties: {}
+      required:
+      - codigo
+      - errores
+      - mensaje
+    EstadoPagoEnum:
+      enum:
+      - PENDIENTE
+      - PARCIAL
+      - PAGADA
+      - NO_APLICA
+      type: string
+      description: |-
+        * `PENDIENTE` - PENDIENTE
+        * `PARCIAL` - PARCIAL
+        * `PAGADA` - PAGADA
+        * `NO_APLICA` - NO_APLICA
+    EstadoRegistroEnum:
+      enum:
+      - A
+      - I
+      - '*'
+      type: string
+      description: |-
+        * `A` - Activo
+        * `I` - Inactivo
+        * `*` - Reservado
+    MedioPago:
+      type: object
+      properties:
+        med_cod:
+          type: string
+          title: Código medio
+          maxLength: 32
+        med_des:
+          type: string
+          title: Descripción medio
+          maxLength: 200
+        med_est_reg:
+          allOf:
+          - $ref: '#/components/schemas/EstadoRegistroEnum'
+          title: Estado de registro
+      required:
+      - med_cod
+      - med_des
+      - med_est_reg
+    Moneda:
+      type: object
+      properties:
+        mon_cod:
+          type: string
+          title: Código moneda
+          maxLength: 3
+        mon_des:
+          type: string
+          title: Descripción moneda
+          maxLength: 200
+        mon_est_reg:
+          allOf:
+          - $ref: '#/components/schemas/EstadoRegistroEnum'
+          title: Estado de registro
+      required:
+      - mon_cod
+      - mon_des
+      - mon_est_reg
+    MonedaDetalle:
+      type: object
+      properties:
+        mon_cod:
+          type: string
+          title: Código moneda
+          maxLength: 3
+        mon_des:
+          type: string
+          title: Descripción moneda
+          maxLength: 200
+      required:
+      - mon_cod
+      - mon_des
+    OblEstEnum:
+      enum:
+      - REGISTRADA
+      - ANULADA
+      type: string
+      description: |-
+        * `REGISTRADA` - Registrada
+        * `ANULADA` - Anulada
+    ObligacionCreate:
+      type: object
+      properties:
+        tipo_comprobante:
+          type: string
+          title: Código tipo comprobante
+        obl_doc_ser:
+          type: string
+          maxLength: 64
+        obl_doc_num:
+          type: string
+          maxLength: 64
+        obl_fec_emi:
+          type: string
+          format: date
+        obl_fec_ven:
+          type: string
+          format: date
+        obl_con:
+          type: string
+          maxLength: 500
+        referencias_compra:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefCompra'
+          description: Lista completa de referencias. Tiene prioridad si se envían
+            ambos formatos.
+        referencia_compra_oc:
+          type: string
+          description: Forma abreviada para una sola OC. Vacía equivale a una lista
+            vacía.
+          maxLength: 128
+        obl_cod:
+          type: string
+          maxLength: 64
+        obl_sol_cod:
+          type: string
+          description: Obligatoria en el cuerpo o en la cabecera Idempotency-Key.
+          maxLength: 64
+        proveedor:
+          type: string
+          title: Código de proveedor
+        moneda:
+          type: string
+          title: Código moneda
+        obl_imp:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        obl_reg_act:
+          type: string
+          default: operador.cxp
+          maxLength: 128
+      required:
+      - moneda
+      - obl_doc_num
+      - obl_fec_emi
+      - obl_fec_ven
+      - obl_imp
+      - proveedor
+      - tipo_comprobante
+    ObligacionRead:
+      type: object
+      properties:
+        obl_cod:
+          type: string
+          readOnly: true
+          title: Código obligación
+        obl_sol_cod:
+          type: string
+          readOnly: true
+          title: Token de alta
+          description: 'Idempotencia: reenviar el mismo token no crea una nueva obligación.'
+        proveedor:
+          type: string
+          title: Código de proveedor
+          readOnly: true
+        proveedor_detalle:
+          allOf:
+          - $ref: '#/components/schemas/Proveedor'
+          readOnly: true
+        tipo_comprobante:
+          type: string
+          title: Tipo de comprobante
+          readOnly: true
+        tipo_comprobante_detalle:
+          allOf:
+          - $ref: '#/components/schemas/TipoComprobanteDetalle'
+          readOnly: true
+        obl_doc_ser:
+          type: string
+          readOnly: true
+          default: ''
+          title: Serie comprobante
+          description: Vacío si el tipo de comprobante no requiere serie.
+        obl_doc_num:
+          type: string
+          readOnly: true
+          title: Número comprobante
+        obl_fec_emi:
+          type: string
+          format: date
+          readOnly: true
+          title: Fecha de emisión
+        obl_fec_ven:
+          type: string
+          format: date
+          readOnly: true
+          title: Fecha de vencimiento
+        moneda:
+          type: string
+          title: Código moneda
+          readOnly: true
+        moneda_detalle:
+          allOf:
+          - $ref: '#/components/schemas/MonedaDetalle'
+          readOnly: true
+        obl_imp:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        obl_con:
+          type: string
+          readOnly: true
+          title: Concepto
+          description: Descripción o glosa comercial opcional de la obligación.
+        obl_est:
+          allOf:
+          - $ref: '#/components/schemas/OblEstEnum'
+          readOnly: true
+          default: REGISTRADA
+          title: Estado
+        condicion_vencimiento:
+          allOf:
+          - $ref: '#/components/schemas/CondicionVencimientoEnum'
+          readOnly: true
+        estado_pago:
+          allOf:
+          - $ref: '#/components/schemas/EstadoPagoEnum'
+          readOnly: true
+        total_pagado:
+          type: string
+          format: decimal
+          readOnly: true
+        saldo:
+          type: string
+          format: decimal
+          readOnly: true
+        referencias_compra:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefCompra'
+          readOnly: true
+        referencia_compra_oc:
+          type: string
+          readOnly: true
+        obl_anu_mot:
+          type: string
+          readOnly: true
+          title: Motivo de anulación
+        obl_anu_ins:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Instante de anulación
+        obl_anu_act:
+          type: string
+          readOnly: true
+          title: Actor de anulación
+        obl_reg_ins:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Instante de registro
+          description: Generado por el servidor al registrar la obligación.
+        obl_reg_act:
+          type: string
+          readOnly: true
+          title: Actor del registro
+          description: Identificador del usuario o servicio que registró la obligación.
+      required:
+      - condicion_vencimiento
+      - estado_pago
+      - moneda
+      - moneda_detalle
+      - obl_anu_act
+      - obl_anu_ins
+      - obl_anu_mot
+      - obl_cod
+      - obl_con
+      - obl_doc_num
+      - obl_doc_ser
+      - obl_est
+      - obl_fec_emi
+      - obl_fec_ven
+      - obl_imp
+      - obl_reg_act
+      - obl_reg_ins
+      - obl_sol_cod
+      - proveedor
+      - proveedor_detalle
+      - referencia_compra_oc
+      - referencias_compra
+      - saldo
+      - tipo_comprobante
+      - tipo_comprobante_detalle
+      - total_pagado
+    ObligacionUpdate:
+      type: object
+      properties:
+        tipo_comprobante:
+          type: string
+          title: Código tipo comprobante
+        obl_doc_ser:
+          type: string
+          maxLength: 64
+        obl_doc_num:
+          type: string
+          maxLength: 64
+        obl_fec_emi:
+          type: string
+          format: date
+        obl_fec_ven:
+          type: string
+          format: date
+        obl_con:
+          type: string
+          maxLength: 500
+        referencias_compra:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefCompra'
+          description: Lista completa de referencias. Tiene prioridad si se envían
+            ambos formatos.
+        referencia_compra_oc:
+          type: string
+          description: Forma abreviada para una sola OC. Vacía equivale a una lista
+            vacía.
+          maxLength: 128
+        proveedor:
+          type: string
+          title: Código de proveedor
+          description: Campo inmutable. Si se incluye, debe coincidir con el proveedor
+            registrado.
+        moneda:
+          type: string
+          title: Código moneda
+          description: Campo inmutable. Si se incluye, debe coincidir con la moneda
+            registrada.
+        obl_imp:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Campo inmutable. Si se incluye, debe coincidir con el importe
+            registrado.
+    PaginatedObligacionReadList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObligacionRead'
+    PatchedObligacionUpdate:
+      type: object
+      properties:
+        tipo_comprobante:
+          type: string
+          title: Código tipo comprobante
+        obl_doc_ser:
+          type: string
+          maxLength: 64
+        obl_doc_num:
+          type: string
+          maxLength: 64
+        obl_fec_emi:
+          type: string
+          format: date
+        obl_fec_ven:
+          type: string
+          format: date
+        obl_con:
+          type: string
+          maxLength: 500
+        referencias_compra:
+          type: array
+          items:
+            $ref: '#/components/schemas/RefCompra'
+          description: Lista completa de referencias. Tiene prioridad si se envían
+            ambos formatos.
+        referencia_compra_oc:
+          type: string
+          description: Forma abreviada para una sola OC. Vacía equivale a una lista
+            vacía.
+          maxLength: 128
+        proveedor:
+          type: string
+          title: Código de proveedor
+          description: Campo inmutable. Si se incluye, debe coincidir con el proveedor
+            registrado.
+        moneda:
+          type: string
+          title: Código moneda
+          description: Campo inmutable. Si se incluye, debe coincidir con la moneda
+            registrada.
+        obl_imp:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Campo inmutable. Si se incluye, debe coincidir con el importe
+            registrado.
+    PatchedProveedor:
+      type: object
+      properties:
+        prv_cod:
+          type: string
+          maxLength: 64
+        prv_doc_tip:
+          type: string
+          title: Tipo de identidad
+          maxLength: 32
+        prv_doc_num:
+          type: string
+          title: Número de identidad
+          maxLength: 64
+        prv_nom:
+          type: string
+          title: Nombre de proveedor
+          maxLength: 200
+        prv_est_reg:
+          allOf:
+          - $ref: '#/components/schemas/EstadoRegistroEnum'
+          title: Estado del registro
+    Proveedor:
+      type: object
+      properties:
+        prv_cod:
+          type: string
+          maxLength: 64
+        prv_doc_tip:
+          type: string
+          title: Tipo de identidad
+          maxLength: 32
+        prv_doc_num:
+          type: string
+          title: Número de identidad
+          maxLength: 64
+        prv_nom:
+          type: string
+          title: Nombre de proveedor
+          maxLength: 200
+        prv_est_reg:
+          allOf:
+          - $ref: '#/components/schemas/EstadoRegistroEnum'
+          title: Estado del registro
+      required:
+      - prv_doc_num
+      - prv_doc_tip
+      - prv_est_reg
+      - prv_nom
+    RefCompra:
+      type: object
+      properties:
+        ref_tip:
+          allOf:
+          - $ref: '#/components/schemas/RefTipEnum'
+          title: Tipo de recurso
+        ref_ext:
+          type: string
+          title: Identificador externo
+          description: ID opaco y estable del recurso en Compras; sin FK física.
+          maxLength: 128
+      required:
+      - ref_ext
+      - ref_tip
+    RefTipEnum:
+      enum:
+      - OC
+      - OC_LINEA
+      - RECEPCION
+      - RECEPCION_LINEA
+      - CONFORMIDAD
+      type: string
+      description: |-
+        * `OC` - Orden de compra
+        * `OC_LINEA` - Línea de orden de compra
+        * `RECEPCION` - Recepción
+        * `RECEPCION_LINEA` - Línea de recepción
+        * `CONFORMIDAD` - Conformidad
+    Salud:
+      type: object
+      properties:
+        estado:
+          type: string
+        modulo:
+          type: string
+        version:
+          type: string
+        base_datos:
+          type: string
+        integracion_compras_modo:
+          type: string
+      required:
+      - base_datos
+      - estado
+      - integracion_compras_modo
+      - modulo
+      - version
+    TipoComprobante:
+      type: object
+      properties:
+        doc_tip_cod:
+          type: string
+          title: Código tipo comprobante
+          maxLength: 32
+        doc_tip_des:
+          type: string
+          title: Descripción tipo
+          maxLength: 200
+        doc_req_ser:
+          type: boolean
+          title: Requiere serie
+          description: Indica si este tipo documental exige serie en el comprobante.
+        doc_tip_est_reg:
+          allOf:
+          - $ref: '#/components/schemas/EstadoRegistroEnum'
+          title: Estado de registro
+      required:
+      - doc_tip_cod
+      - doc_tip_des
+      - doc_tip_est_reg
+    TipoComprobanteDetalle:
+      type: object
+      properties:
+        doc_tip_cod:
+          type: string
+          title: Código tipo comprobante
+          maxLength: 32
+        doc_tip_des:
+          type: string
+          title: Descripción tipo
+          maxLength: 200
+        doc_req_ser:
+          type: boolean
+          title: Requiere serie
+          description: Indica si este tipo documental exige serie en el comprobante.
+      required:
+      - doc_tip_cod
+      - doc_tip_des
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
