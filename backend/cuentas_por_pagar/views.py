@@ -151,3 +151,98 @@ class ProveedorViewSet(
         return consulta
 
 
+@extend_schema(tags=["Obligaciones"])
+@extend_schema_view(
+    list=extend_schema(
+        summary="Buscar obligaciones", parameters=[FiltrosObligacionSerializer],
+        responses={200: ObligacionReadSerializer(many=True), 400: ERROR, 404: ERROR},
+    ),
+    retrieve=extend_schema(
+        summary="Consultar obligación", responses={200: ObligacionReadSerializer, 404: ERROR},
+    ),
+    update=extend_schema(
+        summary="Actualizar campos editables de una obligación",
+        request=ObligacionUpdateSerializer, responses=RESPUESTAS_OBLIGACION,
+    ),
+    partial_update=extend_schema(
+        summary="Modificar campos editables de una obligación",
+        request=ObligacionUpdateSerializer, responses=RESPUESTAS_OBLIGACION,
+    ),
+)
+class ObligacionViewSet(
+    mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin, viewsets.GenericViewSet,
+):
+    queryset = Obligacion.objects.con_saldo().select_related(
+        "proveedor", "tipo_comprobante", "moneda",
+    ).prefetch_related(Prefetch("referencias_compra", queryset=RefCompra.objects.order_by("pk")))
+    serializer_class = ObligacionReadSerializer
+    lookup_field = "obl_cod"
+    pagination_class = ObligacionPagination
+
+    def get_queryset(self):
+        consulta = super().get_queryset()
+        if self.action == "list":
+            filtros = FiltrosObligacionSerializer(data=self.request.query_params.dict())
+            filtros.is_valid(raise_exception=True)
+            consulta = consulta.filtrar(filtros.validated_data)
+        return consulta
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return ObligacionCreateSerializer
+        if self.action in {"update", "partial_update"}:
+            return ObligacionUpdateSerializer
+        if self.action == "anular":
+            return AnularObligacionSerializer
+        return super().get_serializer_class()
+
+    def _respuesta_obligacion(self, codigo, estado=status.HTTP_200_OK):
+        obligacion = self.get_queryset().get(pk=codigo)
+        salida = ObligacionReadSerializer(obligacion, context=self.get_serializer_context())
+        return Response(salida.data, status=estado)
+
+    @extend_schema(
+        summary="Registrar obligación o recuperar un alta idempotente",
+        parameters=[OpenApiParameter(
+            "Idempotency-Key", str, OpenApiParameter.HEADER,
+            description="Clave de 1 a 64 caracteres. Debe coincidir con obl_sol_cod si se envían ambos.",
+        )],
+        request=ObligacionCreateSerializer,
+        responses={200: ObligacionReadSerializer, 201: ObligacionReadSerializer, 400: ERROR, 409: ERROR},
+    )
+    def create(self, request, *args, **kwargs):
+        entrada = self.get_serializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        obligacion, creada = services.registrar_obligacion(
+            datos=datos, actor=datos["obl_reg_act"],
+        )
+        estado = status.HTTP_201_CREATED if creada else status.HTTP_200_OK
+        return self._respuesta_obligacion(obligacion.pk, estado)
+
+    def update(self, request, *args, **kwargs):
+        entrada = self.get_serializer(
+            self.get_object(), data=request.data, partial=kwargs.pop("partial", False),
+        )
+        entrada.is_valid(raise_exception=True)
+        obligacion = entrada.save()
+        return self._respuesta_obligacion(obligacion.pk)
+
+    @extend_schema(
+        summary="Anular lógicamente una obligación",
+        request=AnularObligacionSerializer, responses=RESPUESTAS_OBLIGACION,
+    )
+    @action(detail=True, methods=["post"])
+    def anular(self, request, obl_cod=None):
+        entrada = self.get_serializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        obligacion = services.anular_obligacion(obl_cod=obl_cod, **entrada.validated_data)
+        return self._respuesta_obligacion(obligacion.pk)
+
+
+@extend_schema(exclude=True)
+class RutaApiNoEncontrada(APIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        raise NotFound("No se encontró la ruta solicitada.")
