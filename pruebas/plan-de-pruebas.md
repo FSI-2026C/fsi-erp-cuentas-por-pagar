@@ -49,3 +49,46 @@ La matriz consolidada de escenarios se mantiene en [docs/desarrollo/calidad.md](
 | `CA-07` Anulación lógica | `CP-14`, `CP-15` | Prohibición de borrado físico (`405`); motivo obligatorio (`>= 10` caracteres); registro de actor/instante; saldo `"0.00"`; bloqueo con pagos o reanulación. |
 | `CA-08` Datos referenciales | `CP-16` | Validación de RUC (11 dígitos) y DNI (8 dígitos), unicidad por `(tipo, número)` y preservación histórica al inactivar proveedor. |
 | Flujo UI e integración simulada | `CP-17`, `CP-18`, `CP-19`, `CP-20` | Flujo completo en interfaz web, facturación parcial acumulada sobre OC, concurrencia PostgreSQL y eventos idempotentes/fallo de transporte. |
+
+## 5. Entornos y datos de prueba
+
+- **Base de datos:** PostgreSQL local (`16+`), con migraciones de Django aplicadas y conjunto reproducible cargado desde [database/02_datos_prueba.sql](../database/02_datos_prueba.sql) (descrito en [datos-prueba.md](datos-prueba.md)). No se utiliza SQLite para pruebas de aceptación, ya que las restricciones parciales y bloqueos transaccionales se validan sobre PostgreSQL.
+- **Backend:** Python `3.12+` con entorno virtual aislado (`backend/.venv`) ejecutando Django, DRF y `pytest`.
+- **Frontend:** Node.js `22+` con React, Vite, TypeScript estricto y navegador moderno (Chrome/Chromium en escritorio y vista estrecha) conectado a la instancia local de pruebas.
+- **Variables sensibles:** las credenciales locales se mantienen exclusivamente en `backend/.env` (excluido del control de versiones); ningún caso o documento incluye contraseñas reales.
+
+## 6. Criterios de entrada y salida
+
+### 6.1 Criterios de entrada a ejecución (`T-20`)
+
+1. Esquema de base de datos migrado sin cambios pendientes.
+2. Catálogos base y datos reproducibles (`database/02_datos_prueba.sql`) cargados sin errores.
+3. Implementación integrada de Backend y Frontend disponible en la rama de integración.
+4. Criterios `CA-01` a `CA-08` y matriz `CP-01` a `CP-20` aprobados y trazados.
+
+### 6.2 Criterios de salida de QA
+
+1. Casos `CP-01` a `CP-20` y casos de interfaz `UI-*` ejecutados con resultado documentado.
+2. Cero defectos de severidad **Crítica** o **Alta** abiertos al cierre de `HU-01`.
+3. Defectos detectados durante las pruebas registrados con evidencia, causa raíz y verificación posterior al arreglo.
+4. Lista de verificación de regresión ejecutada sin regresiones tras la última corrección.
+
+## 7. Riesgos y mitigaciones
+
+| Riesgo | Impacto | Mitigación planificada |
+|---|---|---|
+| Desfase de fechas al evaluar vencimiento por diferencia entre UTC y hora local de Perú | Falsos negativos o positivos en `VENCIDA` / `VIGENTE` | Fijar fecha de corte explícita en zona `America/Lima` durante pruebas de filtro y vigencia. |
+| Pérdida de precisión en montos grandes o decimales (`1.234`, coma decimal) | Diferencias entre validación de cliente, servicio y PostgreSQL | Probar valores límite en frontera decimal (`0.00`, `1.234`, `999999999999.99`, `NaN`) tanto en API como en servicio directo. |
+| Condiciones de carrera en alta concurrente contra la misma orden de compra o mismo token | Sobrefacturación de OC o duplicación de obligación | Ejecutar pruebas multihilo sobre sesiones reales de PostgreSQL con barreras de sincronización. |
+| Contratos bilaterales pendientes con Compras, Control de Activos y Motor Contable | Cobertura solo simulada en integraciones externas | Aislar y documentar claramente qué pruebas usan adaptador simulado frente a las verificaciones del módulo propio. |
+
+## 8. Roles y responsabilidades
+
+| Rol | Integrante | Responsabilidad en calidad |
+|---|---|---|
+| QA / Tester | Flor de Liz Velazque Quispe (`Deliz23`) | Diseño de casos y datos de prueba, ejecución de aceptación y regresión, registro y verificación de defectos. |
+| Backend | Fernando Gerson Luque Guevara (`luqueGG`) | Implementación de reglas en modelos, servicios y API; corrección de defectos de backend. |
+| Frontend | José Manuel Morocco Saico (`JoseMorocco`) | Implementación de pantallas, validaciones de formulario y conexión con API; corrección de defectos de interfaz. |
+| Product Owner | Fernando Rafael Solsol Choque (`Fernando-Solsol`) | Definición y validación funcional de `CA-01`..`CA-08` y aceptación formal de `HU-01`. |
+| Arquitectura | Daniel Josué Guillén Valcárcel (`DanielJosueGuillenValcarcel`) | Revisión técnica de invariantes, concurrencia y puntos de integración. |
+| DevOps | Romina Giuliana Camargo Hilachoque (`romich1307`) | Entorno reproducible, automatización de verificaciones en CI y versión compartida de pruebas. |
