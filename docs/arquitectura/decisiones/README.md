@@ -32,3 +32,4 @@ Cada registro sigue esta estructura:
 | [ADR-003](ADR-003-separacion-estado-vencimiento-pago.md) | Separación de estado, vencimiento y pago | Aceptada — implementada en el módulo | 2026-12-01 |
 | [ADR-004](ADR-004-anulacion-logica-sin-eliminacion.md) | Anulación lógica sin eliminación física | Aceptada — implementada en el módulo | 2026-12-01 |
 | [ADR-005](ADR-005-unicidad-parcial-comprobante-vigente.md) | Unicidad parcial de comprobante vigente | Aceptada — implementada en el módulo | 2026-12-02 |
+| [ADR-006](ADR-006-idempotencia-alta-token-huella.md) | Idempotencia de alta con token y huella | Aceptada — implementada en el módulo | 2026-12-02 |
