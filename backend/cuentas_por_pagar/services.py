@@ -295,3 +295,74 @@ def anular_obligacion(*, obl_cod, motivo, actor):
     return obligacion
 
 
+def verificar_identidad_proveedor(tipo, numero, *, excluir=None):
+    proveedores = Proveedor.objects.filter(prv_doc_tip=tipo, prv_doc_num=numero)
+    if excluir is not None:
+        proveedores = proveedores.exclude(pk=excluir)
+    if proveedores.exists():
+        raise ProveedorDuplicadoError()
+
+
+def validar_datos_proveedor(tipo, numero, nombre, estado):
+    errores = {}
+    if not tipo.strip():
+        errores["prv_doc_tip"] = ["El tipo de identidad es obligatorio."]
+    if not numero.strip():
+        errores["prv_doc_num"] = ["El número de identidad es obligatorio."]
+    elif (digitos := {"6": 11, "1": 8}.get(tipo)) and not (
+        len(numero) == digitos and numero.isascii() and numero.isdecimal()
+    ):
+        nombre_documento = "RUC" if tipo == "6" else "DNI"
+        errores["prv_doc_num"] = [
+            f"El {nombre_documento} debe tener exactamente {digitos} dígitos.",
+        ]
+    if not nombre.strip():
+        errores["prv_nom"] = ["El nombre del proveedor es obligatorio."]
+    if estado not in {"A", "I", "*"}:
+        errores["prv_est_reg"] = ["El estado debe ser A, I o *."]
+    if errores:
+        raise ValidationError(errores)
+
+
+def registrar_proveedor(*, datos):
+    datos = datos.copy()
+    datos["prv_doc_num"] = normalizar_documento_identidad(datos["prv_doc_num"])
+    validar_datos_proveedor(
+        datos["prv_doc_tip"], datos["prv_doc_num"], datos["prv_nom"], datos["prv_est_reg"],
+    )
+    try:
+        with transaction.atomic():
+            _bloquear_altas(Proveedor)
+            verificar_identidad_proveedor(datos["prv_doc_tip"], datos["prv_doc_num"])
+            if not datos.get("prv_cod"):
+                datos["prv_cod"] = _siguiente_codigo(Proveedor, "PRV-")
+            return Proveedor.objects.create(**datos)
+    except IntegrityError as exc:
+        raise traducir_integridad(exc) from exc
+
+
+def actualizar_proveedor(*, proveedor, datos):
+    datos = datos.copy()
+    if datos.pop("prv_cod", proveedor.pk) != proveedor.pk:
+        raise ValidationError({"prv_cod": ["El código del proveedor es inmutable."]})
+    if "prv_doc_num" in datos:
+        datos["prv_doc_num"] = normalizar_documento_identidad(datos["prv_doc_num"])
+    try:
+        with transaction.atomic():
+            proveedor = Proveedor.objects.select_for_update().get(pk=proveedor.pk)
+            tipo = datos.get("prv_doc_tip", proveedor.prv_doc_tip)
+            numero = datos.get("prv_doc_num", proveedor.prv_doc_num)
+            validar_datos_proveedor(
+                tipo, numero, datos.get("prv_nom", proveedor.prv_nom),
+                datos.get("prv_est_reg", proveedor.prv_est_reg),
+            )
+            verificar_identidad_proveedor(
+                tipo, numero, excluir=proveedor.pk,
+            )
+            for campo, valor in datos.items():
+                setattr(proveedor, campo, valor)
+            if datos:
+                proveedor.save(update_fields=datos.keys())
+            return proveedor
+    except IntegrityError as exc:
+        raise traducir_integridad(exc) from exc
