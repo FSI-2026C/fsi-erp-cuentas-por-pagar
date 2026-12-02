@@ -33,3 +33,4 @@ Cada registro sigue esta estructura:
 | [ADR-004](ADR-004-anulacion-logica-sin-eliminacion.md) | Anulación lógica sin eliminación física | Aceptada — implementada en el módulo | 2026-12-01 |
 | [ADR-005](ADR-005-unicidad-parcial-comprobante-vigente.md) | Unicidad parcial de comprobante vigente | Aceptada — implementada en el módulo | 2026-12-02 |
 | [ADR-006](ADR-006-idempotencia-alta-token-huella.md) | Idempotencia de alta con token y huella | Aceptada — implementada en el módulo | 2026-12-02 |
+| [ADR-007](ADR-007-importes-decimales-como-texto.md) | Importes decimales serializados como texto | Aceptada — implementada en el módulo | 2026-12-02 |
