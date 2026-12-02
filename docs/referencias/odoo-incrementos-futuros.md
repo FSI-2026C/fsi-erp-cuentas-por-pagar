@@ -1,11 +1,11 @@
-# Referencias de Odoo para incrementos futuros: Pagos
+# Referencias de Odoo para incrementos futuros: Pagos, Reversos y Conciliación
 
 **Módulo:** Cuentas por Pagar — Tribu de Egresos  
 **Tarea:** [T-06 (#7)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/7)  
 **Base de referencia:** [odoo-primer-crud.md](odoo-primer-crud.md), [models.py](../../backend/cuentas_por_pagar/models.py) y [diccionario de datos](../diccionario/README.md)
 
 > [!IMPORTANT]
-> **Alcance:** Este documento es una **referencia de diseño para incrementos posteriores**. El registro y aplicación de pagos quedan **fuera del alcance de HU-01**; en el primer incremento únicamente se mantienen definidas las tablas y catálogos en `models.py` para evitar migraciones disruptivas futuras.
+> **Alcance:** Este documento es una **referencia de diseño para incrementos posteriores**. El registro de pagos, los reversos y la conciliación quedan **fuera del alcance de HU-01**; en el primer incremento únicamente se mantienen definidas las tablas y catálogos en `models.py` para evitar migraciones disruptivas futuras.
 
 ---
 
@@ -45,3 +45,32 @@ En el diccionario de datos y en `backend/cuentas_por_pagar/models.py` ya se encu
 El comando `python manage.py cargar_catalogos` ya pobla los valores iniciales de los catálogos de pago:
 - **`F1Z_MEDIO_PAGO`:** `EFECTIVO` y `TRANSFERENCIA`.
 - **`F1Z_BANCO`:** `BCP`, `BBVA`, `INTERBANK` y `SCOTIABANK` (catálogo puramente referencial; no administra cuentas ni saldos bancarios según `RE_BanUso`).
+
+---
+
+## 3. Reversos de pago (`F1T_REVERSO_PAGO`) y separación frente a conciliación contable
+
+### 3.1 Reversión de pagos: Odoo 17.0 vs. `F1T_REVERSO_PAGO`
+
+En Odoo 17.0, anular o corregir un pago confirmado implica deshacer la conciliación (*Unreconcile*) y cancelar o restablecer a borrador el `account.payment`, o bien emitir un pago compensatorio junto con su asiento de reversión en el diario.
+
+En Cuentas por Pagar, `models.py` prepara la entidad `ReversoPago` (`f1t_reverso_pago` / `F1T_REVERSO_PAGO`) bajo un esquema estricto de trazabilidad sin eliminación física:
+
+| Aspecto | Odoo 17.0 | Diseño preparado en CxP (`F1T_REVERSO_PAGO`) | Regla del diccionario |
+|---|---|---|---|
+| **Cardinalidad con el pago** | Un pago puede desconciliarse y volver a editarse/cancelarse según permisos. | `pago` (`OneToOneField(Pago, primary_key=True, db_column="pag_cod", related_name="reverso")`). | `RE_RevUnico`: máximo un reverso íntegro por pago; no se revierte un reverso. |
+| **Idempotencia** | No exige token externo de reverso. | `rev_sol_cod` (`RevSolCod`, `unique=True`). | `RE_RevIdem`: repetir el reverso con el mismo token no duplica su efecto. |
+| **Justificación y auditoría** | Opcional en cancelación simple o registrada en el historial del documento. | `rev_mot` (`RevMot`, obligatorio), `rev_reg_ins` (`RevRegIns`) y `rev_reg_act` (`RevRegAct`). | `RE_RevMot`, `RE_RevPerm`: exige motivo no vacío y actor autorizado, conservando el historial. |
+| **Efecto sobre el saldo** | Al desconciliar, la factura recupera su `amount_residual`. | El registro de `Pago` se conserva intacto; `ObligacionQuerySet.con_saldo()` filtra `pagos__reverso__isnull=True`. | `RE_RevEfect`: el pago revertido queda excluido del cálculo de `total_pagado` y `saldo`. |
+
+### 3.2 Conciliación bancaria y asientos contables (límite con Motor Contable)
+
+En Odoo 17.0 los módulos *Invoicing* y *Accounting* unifican la gestión operativa de cuentas por pagar con la contabilidad general:
+
+- Cada factura, pago o reversión crea asientos en `account.move` y líneas `account.move.line`.
+- La conciliación bancaria cruza extractos bancarios (*Bank Statements*) contra líneas de pago y cuentas transitorias, generando registros `account.partial.reconcile` y `account.full.reconcile`.
+
+En la arquitectura del **ERP FSI**, estas responsabilidades están explícitamente separadas entre módulos:
+
+1. **Cuentas por Pagar (CxP):** administra la deuda comercial (`F1T_OBLIGACION`), los pagos aplicados (`F1T_PAGO`), los reversos operativos íntegros (`F1T_REVERSO_PAGO`) y el cálculo exacto del saldo pendiente por obligación.
+2. **Motor Contable:** es el responsable exclusivo de la imputación contable, la generación de asientos en el libro diario, los contra-asientos por reversión y la conciliación contable o bancaria. La comunicación entre CxP y Motor Contable queda sujeta a los contratos bilaterales que acuerden ambos equipos en incrementos posteriores.
