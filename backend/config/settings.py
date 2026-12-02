@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from corsheaders.defaults import default_headers
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -87,9 +88,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CORS_ALLOWED_ORIGINS = _split_csv(
     os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 )
+CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "cuentas_por_pagar.exceptions.manejador_excepciones",
 }
 
 SPECTACULAR_SETTINGS = {
@@ -97,6 +100,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "API del módulo de Cuentas por Pagar. Primer incremento: CRUD de obligaciones.",
     "VERSION": "0.2.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "EstadoRegistroEnum": "cuentas_por_pagar.models.ESTADOS_REGISTRO",
+    },
 }
 
 # Configuración de integración externa (modo por defecto: SIMULADO)
