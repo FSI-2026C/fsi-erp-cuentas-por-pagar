@@ -35,3 +35,27 @@ Diseñar los casos y datos reproducibles de prueba trazados a los criterios de a
 | `CP-19` | Integración | Concurrencia real en PostgreSQL al intentar facturar simultáneamente dos comprobantes de `S/ 600.00` sobre OC de `S/ 1 000.00`. | Solo una obligación procede; la segunda se rechaza sin exceder el monto de la OC. |
 | `CP-20` | Integración | Eventos simulados `compra.registrada` y `compra.anulada`, incluyendo reintento idempotente y fallo de adaptador externo. | Procesamiento idempotente y degradación controlada con código de error estándar. |
 
+## 3. Componentes y archivos relevantes
+
+| Archivo | Propósito |
+|---|---|
+| `database/02_datos_prueba.sql` | Conjunto reproducible de catálogos, proveedores, obligaciones y referencias de prueba. |
+| `pruebas/README.md` | Índice del espacio de QA del módulo. |
+| `docs/desarrollo/calidad.md` | Matriz de casos, registro de defectos reales y evidencia de ejecución. |
+
+## 4. Consideraciones para la integración
+
+- Las pruebas `CP-18`, `CP-19` y `CP-20` validan la lógica contra el adaptador simulado de Compras (`ComprasSimuladoAdapter`). Cuando Compras y Control de Activos expongan sus servicios definitivos, será obligatorio reejecutar esta batería configurando `INTEGRACION_COMPRAS_MODO=HTTP` en entorno de pruebas integrado.
+
+## 5. Verificaciones realizadas
+
+- Validación de carga idempotente de `database/02_datos_prueba.sql` sobre la base `cxp_erp_fsi` migrada en PostgreSQL 19.
+- Ejecución completa de casos `CP-01`..`CP-20` pendiente de la implementación de servicios API (`T-16`), Frontend (`T-17`) e integración (`T-18`).
+
+## 6. Registro de cambios
+
+| Fecha y hora | Cambio realizado | Archivos o componentes | Issue o commit |
+|---|---|---|---|
+| 2026-12-01 17:30 | Elaboración de datos de prueba reproducibles en PostgreSQL | `database/02_datos_prueba.sql` | `#9` |
+| 2026-12-01 18:30 | Actualización de guía del directorio de pruebas | `pruebas/README.md` | `#9` |
+| 2026-12-01 19:30 | Matriz inicial de casos de prueba CP-01..CP-20 trazados a HU-01 | `docs/desarrollo/calidad.md` | `#9` |
