@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from cuentas_por_pagar import services
+from cuentas_por_pagar.exceptions import ConflictoIdempotencia
 from cuentas_por_pagar.models import (
     EstadoObligacion,
     HuellaAltaObligacion,
@@ -13,6 +14,13 @@ from cuentas_por_pagar.models import (
     Obligacion,
     ObligacionQuerySet,
     RefCompra,
+)
+from cuentas_por_pagar.normalizadores import (
+    construir_huella_alta,
+    normalizar_documento_identidad,
+    normalizar_numero,
+    normalizar_referencias,
+    normalizar_serie,
 )
 from cuentas_por_pagar.serializers import (
     ObligacionCreateSerializer,
@@ -229,7 +237,6 @@ def test_p03_queryset_filtrar_compone_criterios_y_orden_seguro(datos_obligacion,
     )
     assert [o.pk for o in orden_por_importe] == [obl_pen_2.pk, obl_usd.pk, obl_pen_1.pk]
 
-    # Un criterio fuera de la lista blanca ORDENES no falla y usa el orden predeterminado.
     assert "moneda" not in ObligacionQuerySet.ORDENES
     orden_respaldo = list(Obligacion.objects.con_saldo().filtrar({"orden": "moneda"}))
     assert len(orden_respaldo) == 3
@@ -242,3 +249,71 @@ def test_p03_queryset_por_token_retorna_instancia_o_none(datos_obligacion):
     assert Obligacion.objects.por_token("token-ausente") is None
     assert Obligacion.objects.por_token("") is None
     assert Obligacion.objects.por_token(None) is None
+
+
+# ---------------------------------------------------------------------------
+# P-04: Receptor idempotente (normalización y determinismo de la huella)
+# ---------------------------------------------------------------------------
+
+def test_p04_normalizadores_producen_valores_canonicos():
+    assert normalizar_serie("  f001   a  ") == "F001 A"
+    assert normalizar_numero("  000-015 ") == "000-015"
+    assert normalizar_documento_identidad(" 20123456789 ") == "20123456789"
+    assert normalizar_referencias([
+        {"ref_tip": "OC", "ref_ext": " OC-01 "},
+        {"ref_tip": "OC", "ref_ext": "OC-01"},
+        {"ref_tip": "RECEPCION", "ref_ext": " REC-02 "},
+    ]) == [
+        {"ref_tip": "OC", "ref_ext": "OC-01"},
+        {"ref_tip": "RECEPCION", "ref_ext": "REC-02"},
+    ]
+
+
+def test_p04_huella_alta_es_determinista_ante_formato_y_orden_de_referencias(datos_obligacion):
+    variante_a = {
+        **datos_obligacion,
+        "obl_doc_ser": "  f001 ",
+        "obl_doc_num": " 000-001  ",
+        "obl_imp": "125.5",
+        "obl_con": "  Insumos de oficina ",
+        "referencias_compra": [
+            {"ref_tip": "RECEPCION", "ref_ext": " REC-01 "},
+            {"ref_tip": "OC", "ref_ext": "OC-01"},
+        ],
+    }
+    variante_b = {
+        **datos_obligacion,
+        "obl_doc_ser": "F001",
+        "obl_doc_num": "000-001",
+        "obl_imp": Decimal("125.50"),
+        "obl_con": "Insumos de oficina",
+        "referencias_compra": [
+            {"ref_tip": "OC", "ref_ext": " OC-01 "},
+            {"ref_tip": "RECEPCION", "ref_ext": "REC-01"},
+            {"ref_tip": "OC", "ref_ext": "OC-01"},
+        ],
+    }
+    assert construir_huella_alta(variante_a) == construir_huella_alta(variante_b)
+
+    huella_abreviada = construir_huella_alta({**datos_obligacion, "referencia_compra_oc": " OC-99 "})
+    huella_explicita = construir_huella_alta({
+        **datos_obligacion,
+        "referencias_compra": [{"ref_tip": "OC", "ref_ext": "OC-99"}],
+    })
+    assert huella_abreviada == huella_explicita
+
+
+def test_p04_reenvio_idempotente_conserva_huella_y_detecta_conflicto(datos_obligacion):
+    datos = {**datos_obligacion, "obl_sol_cod": "idem-p04-1"}
+    obligacion, creada = registrar_obligacion(datos=datos, actor="actor.inicial")
+    assert creada is True
+    assert HuellaAltaObligacion.objects.filter(obligacion=obligacion).exists()
+
+    modificar_obligacion(obligacion=obligacion, datos={"obl_con": "Glosa actualizada"})
+    repetida, creada_repetida = registrar_obligacion(datos=datos, actor="actor.reintento")
+    assert (repetida.pk, creada_repetida) == (obligacion.pk, False)
+    assert repetida.obl_con == "Glosa actualizada"
+
+    with pytest.raises(ConflictoIdempotencia):
+        registrar_obligacion(datos={**datos, "obl_con": "Otra glosa"}, actor="actor.conflicto")
+    assert Obligacion.objects.count() == 1
