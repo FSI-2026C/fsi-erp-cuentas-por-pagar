@@ -1,8 +1,16 @@
+from decimal import Decimal
+
 import pytest
 from rest_framework.exceptions import ValidationError
 
 from cuentas_por_pagar import services
 from cuentas_por_pagar.models import EstadoObligacion, HuellaAltaObligacion, Obligacion, RefCompra
+from cuentas_por_pagar.serializers import (
+    ObligacionCreateSerializer,
+    ObligacionEscrituraSerializer,
+    ObligacionReadSerializer,
+    ObligacionUpdateSerializer,
+)
 from cuentas_por_pagar.services import anular_obligacion, modificar_obligacion, registrar_obligacion
 
 pytestmark = pytest.mark.django_db
@@ -78,3 +86,61 @@ def test_p01_anular_obligacion_rechaza_motivo_invalido_sin_alterar_estado(datos_
     assert obligacion.obl_anu_mot == ""
     assert obligacion.obl_anu_ins is None
     assert obligacion.obl_anu_act == ""
+
+
+# ---------------------------------------------------------------------------
+# P-02: Serializers como DTO y validadores (separación lectura / escritura)
+# ---------------------------------------------------------------------------
+
+def test_p02_serializers_separan_lectura_y_escritura(datos_obligacion):
+    assert ObligacionReadSerializer.Meta.read_only_fields == ObligacionReadSerializer.Meta.fields
+    assert issubclass(ObligacionCreateSerializer, ObligacionEscrituraSerializer)
+    assert issubclass(ObligacionUpdateSerializer, ObligacionEscrituraSerializer)
+
+    campos_solo_lectura = {
+        "obl_est", "obl_reg_ins", "obl_anu_mot", "obl_anu_ins", "obl_anu_act",
+        "saldo", "total_pagado", "condicion_vencimiento", "estado_pago",
+    }
+    assert campos_solo_lectura.isdisjoint(ObligacionCreateSerializer().fields)
+    assert campos_solo_lectura.isdisjoint(ObligacionUpdateSerializer().fields)
+
+    obligacion, _ = registrar_obligacion(datos=datos_obligacion, actor="patrones.test")
+    consultada = Obligacion.objects.con_saldo().get(pk=obligacion.pk)
+    datos_salida = ObligacionReadSerializer(consultada).data
+    assert datos_salida["obl_imp"] == "125.50"
+    assert datos_salida["saldo"] == "125.50"
+    assert datos_salida["total_pagado"] == "0.00"
+    assert datos_salida["proveedor_detalle"]["prv_cod"] == datos_obligacion["proveedor"].pk
+    assert datos_salida["tipo_comprobante_detalle"]["doc_tip_cod"] == "01"
+    assert datos_salida["moneda_detalle"]["mon_cod"] == "PEN"
+
+
+def test_p02_escritura_normaliza_serie_y_numero_como_dto(datos_obligacion):
+    entrada = {
+        "obl_sol_cod": "dto-norm-1",
+        "proveedor": datos_obligacion["proveedor"].pk,
+        "tipo_comprobante": datos_obligacion["tipo_comprobante"].pk,
+        "obl_doc_ser": "  f01   a  ",
+        "obl_doc_num": "  000-099 ",
+        "obl_fec_emi": datos_obligacion["obl_fec_emi"].isoformat(),
+        "obl_fec_ven": datos_obligacion["obl_fec_ven"].isoformat(),
+        "moneda": "PEN",
+        "obl_imp": "100.00",
+    }
+    serializer = ObligacionCreateSerializer(data=entrada)
+    assert serializer.is_valid(), serializer.errors
+    assert serializer.validated_data["obl_doc_ser"] == "F01 A"
+    assert serializer.validated_data["obl_doc_num"] == "000-099"
+    assert serializer.validated_data["obl_imp"] == Decimal("100.00")
+
+
+def test_p02_update_serializer_protege_campos_economicos_inmutables(datos_obligacion):
+    obligacion, _ = registrar_obligacion(datos=datos_obligacion, actor="patrones.test")
+
+    serializer = ObligacionUpdateSerializer(
+        instance=obligacion,
+        data={"obl_imp": "999.00"},
+        partial=True,
+    )
+    assert not serializer.is_valid()
+    assert "obl_imp" in serializer.errors
