@@ -3,7 +3,9 @@ from decimal import Decimal
 
 import pytest
 from django.utils import timezone
+from rest_framework import mixins
 from rest_framework.exceptions import ValidationError
+from rest_framework.test import APIClient
 
 from cuentas_por_pagar import services
 from cuentas_por_pagar.exceptions import ConflictoIdempotencia
@@ -29,6 +31,7 @@ from cuentas_por_pagar.serializers import (
     ObligacionUpdateSerializer,
 )
 from cuentas_por_pagar.services import anular_obligacion, modificar_obligacion, registrar_obligacion
+from cuentas_por_pagar.views import ObligacionViewSet, ProveedorViewSet
 
 pytestmark = pytest.mark.django_db
 
@@ -317,3 +320,48 @@ def test_p04_reenvio_idempotente_conserva_huella_y_detecta_conflicto(datos_oblig
     with pytest.raises(ConflictoIdempotencia):
         registrar_obligacion(datos={**datos, "obl_con": "Otra glosa"}, actor="actor.conflicto")
     assert Obligacion.objects.count() == 1
+
+
+# ---------------------------------------------------------------------------
+# P-05: ViewSet sin eliminación física y con acción explícita de anulación
+# ---------------------------------------------------------------------------
+
+def test_p05_viewsets_excluyen_destroy_mixin_y_exponen_accion_anular():
+    for viewset in (ObligacionViewSet, ProveedorViewSet):
+        assert not issubclass(viewset, mixins.DestroyModelMixin)
+        assert not hasattr(viewset, "destroy")
+    assert hasattr(ObligacionViewSet, "anular")
+    assert ObligacionViewSet.anular.mapping == {"post": "anular"}
+
+
+def test_p05_delete_responde_405_y_anular_conserva_registro_en_bd(datos_obligacion):
+    cliente = APIClient()
+    payload = {
+        **datos_obligacion,
+        "proveedor": datos_obligacion["proveedor"].pk,
+        "tipo_comprobante": datos_obligacion["tipo_comprobante"].pk,
+        "moneda": datos_obligacion["moneda"].pk,
+        "obl_fec_emi": datos_obligacion["obl_fec_emi"].isoformat(),
+        "obl_fec_ven": datos_obligacion["obl_fec_ven"].isoformat(),
+        "obl_imp": str(datos_obligacion["obl_imp"]),
+    }
+    creada = cliente.post("/api/obligaciones/", payload, format="json")
+    assert creada.status_code == 201, creada.data
+    obl_cod = creada.data["obl_cod"]
+
+    borrado_obl = cliente.delete(f"/api/obligaciones/{obl_cod}/")
+    assert borrado_obl.status_code == 405
+    assert borrado_obl.data["codigo"] == "METODO_NO_PERMITIDO"
+
+    borrado_prv = cliente.delete(f"/api/proveedores/{datos_obligacion['proveedor'].pk}/")
+    assert borrado_prv.status_code == 405
+    assert borrado_prv.data["codigo"] == "METODO_NO_PERMITIDO"
+
+    anulada = cliente.post(
+        f"/api/obligaciones/{obl_cod}/anular/",
+        {"motivo": "Anulación lógica verificada en pruebas.", "actor": "supervisor.cxp"},
+        format="json",
+    )
+    assert anulada.status_code == 200, anulada.data
+    assert anulada.data["obl_est"] == EstadoObligacion.ANULADA
+    assert Obligacion.objects.filter(pk=obl_cod).exists()
