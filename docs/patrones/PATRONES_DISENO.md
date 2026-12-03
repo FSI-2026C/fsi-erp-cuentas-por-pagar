@@ -570,20 +570,24 @@ Agregar un medio nuevo implica agregar una función, sin modificar las existente
 
 ```text
 backend/cuentas_por_pagar/
-  models.py          P-03: EstadoObligacion, ObligacionQuerySet
-  serializers.py     P-02
-  services.py        P-01 (archivo nuevo)
-  views.py           P-05
-  urls.py            P-05: DefaultRouter
+  models.py          P-03: EstadoObligacion, ObligacionQuerySet (vigentes, vencidas, con_saldo, filtrar), HuellaAltaObligacion
+  normalizadores.py  Normalización documental canónica y huella JSON de alta
+  exceptions.py      Jerarquía de errores de negocio y traductor uniforme de IntegrityError
+  pagination.py      Paginación estándar del listado
+  serializers.py     P-02: ObligacionReadSerializer, ObligacionCreateSerializer, ObligacionUpdateSerializer, AnularObligacionSerializer
+  services.py        P-01 / P-04: transacciones atómicas, generación segura de códigos, idempotencia y anulación lógica
+  views.py           P-05: ObligacionViewSet (sin DELETE, acción anular), ProveedorViewSet, catálogos y salud
+  urls.py            P-05: DefaultRouter y rutas bajo /api/
+  integraciones/     Puerto–Adaptador–Traductor para Compras, Control de Activos y Motor Contable
 frontend/src/
-  types/             P-06: interfaces del contrato
-  api/               P-06: http.ts y un archivo por recurso
-  hooks/             P-07 (carpeta nueva)
-  components/        P-07: componentes de presentación
-  pages/             P-07: composición de la pantalla
+  types/             P-06: interfaces TypeScript del contrato (importes como string)
+  api/               P-06: http.ts, obligaciones.ts, catalogos.ts, proveedores.ts
+  hooks/             P-07: useObligaciones, useCatalogos, useProveedores
+  components/        P-07: EstadoBadge, FiltrosObligaciones, TablaObligaciones, ModalAnularObligacion
+  pages/             P-07: ListadoObligacionesPage, FormularioObligacionPage, DetalleObligacionPage, ProveedoresPage
 ```
 
-`services.py` y `src/hooks/` son las únicas incorporaciones respecto del árbol orientativo de la [guía de implementación](../arquitectura/GUIA_IMPLEMENTACION.md); ambas respetan la separación de capas de su sección 4.
+`services.py`, `normalizadores.py`, `exceptions.py`, `integraciones/` y `src/hooks/` respetan la separación estricta de capas definida en la [guía de implementación](../arquitectura/GUIA_IMPLEMENTACION.md).
 
 ## 10. Resultado de la revisión de Arquitectura
 
