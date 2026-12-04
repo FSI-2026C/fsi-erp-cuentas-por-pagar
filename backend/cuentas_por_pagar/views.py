@@ -1,20 +1,26 @@
 from django.conf import settings
 from django.db import DatabaseError, connection
 from django.db.models import Prefetch, Q
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import (
+    OpenApiParameter, PolymorphicProxySerializer, extend_schema, extend_schema_view,
+)
 from rest_framework import generics, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import services
 from .exceptions import ErrorNegocio
+from .integraciones.servicios_integracion import procesar_evento_compra
 from .models import Banco, MedioPago, Moneda, Obligacion, Proveedor, RefCompra, TipoComprobante
 from .pagination import ObligacionPagination
 from .serializers import (
     AnularObligacionSerializer,
     BancoSerializer,
+    CompraAnuladaSerializer,
+    CompraRegistradaSerializer,
     ErrorRespuestaSerializer,
     FiltrosCatalogoSerializer,
     FiltrosObligacionSerializer,
@@ -25,12 +31,14 @@ from .serializers import (
     ObligacionReadSerializer,
     ObligacionUpdateSerializer,
     ProveedorSerializer,
+    ResultadoEventoCompraSerializer,
     SaludSerializer,
     TipoComprobanteSerializer,
 )
 
 ERROR = ErrorRespuestaSerializer
 RESPUESTAS_OBLIGACION = {200: ObligacionReadSerializer, 400: ERROR, 404: ERROR, 409: ERROR}
+RESPUESTAS_EDICION_OBLIGACION = {**RESPUESTAS_OBLIGACION, 502: ERROR}
 RESPUESTAS_PROVEEDOR = {200: ProveedorSerializer, 400: ERROR, 404: ERROR, 409: ERROR}
 
 
@@ -59,6 +67,29 @@ class SaludAPIView(APIView):
             "base_datos": "conectada",
             "integracion_compras_modo": settings.INTEGRACION_COMPRAS_MODO,
         })
+
+
+class EventoCompraAPIView(APIView):
+    parser_classes = [JSONParser]
+
+    @extend_schema(
+        tags=["Integración preliminar con Compras"],
+        summary="Procesar un evento referencial de Compras",
+        description="Propuesta interna sustituible, sujeta a confirmación bilateral con Compras.",
+        request=PolymorphicProxySerializer(
+            component_name="EventoCompra",
+            serializers={
+                "compra.registrada": CompraRegistradaSerializer,
+                "compra.anulada": CompraAnuladaSerializer,
+            },
+            resource_type_field_name="tipo_evento",
+        ),
+        responses={200: ResultadoEventoCompraSerializer, 201: ResultadoEventoCompraSerializer, 400: ERROR},
+    )
+    def post(self, request):
+        resultado = procesar_evento_compra(payload=request.data)
+        estado = status.HTTP_200_OK if resultado["procesado_previamente"] else status.HTTP_201_CREATED
+        return Response(resultado, status=estado)
 
 
 class CatalogoAPIView(generics.ListAPIView):
@@ -162,11 +193,11 @@ class ProveedorViewSet(
     ),
     update=extend_schema(
         summary="Actualizar campos editables de una obligación",
-        request=ObligacionUpdateSerializer, responses=RESPUESTAS_OBLIGACION,
+        request=ObligacionUpdateSerializer, responses=RESPUESTAS_EDICION_OBLIGACION,
     ),
     partial_update=extend_schema(
         summary="Modificar campos editables de una obligación",
-        request=ObligacionUpdateSerializer, responses=RESPUESTAS_OBLIGACION,
+        request=ObligacionUpdateSerializer, responses=RESPUESTAS_EDICION_OBLIGACION,
     ),
 )
 class ObligacionViewSet(
@@ -209,7 +240,7 @@ class ObligacionViewSet(
             description="Clave de 1 a 64 caracteres. Debe coincidir con obl_sol_cod si se envían ambos.",
         )],
         request=ObligacionCreateSerializer,
-        responses={200: ObligacionReadSerializer, 201: ObligacionReadSerializer, 400: ERROR, 409: ERROR},
+        responses={200: ObligacionReadSerializer, 201: ObligacionReadSerializer, 400: ERROR, 409: ERROR, 502: ERROR},
     )
     def create(self, request, *args, **kwargs):
         entrada = self.get_serializer(data=request.data)
