@@ -128,6 +128,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorRespuesta'
           description: ''
+  /api/integracion/compras/eventos/:
+    post:
+      operationId: integracion_compras_eventos_create
+      description: Propuesta interna sustituible, sujeta a confirmación bilateral
+        con Compras.
+      summary: Procesar un evento referencial de Compras
+      tags:
+      - Integración preliminar con Compras
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoCompra'
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoEventoCompra'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoEventoCompra'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
   /api/obligaciones/:
     get:
       operationId: obligaciones_list
@@ -325,6 +361,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorRespuesta'
           description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
   /api/obligaciones/{obl_cod}/:
     get:
       operationId: obligaciones_retrieve
@@ -409,6 +451,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorRespuesta'
           description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
     patch:
       operationId: obligaciones_partial_update
       summary: Modificar campos editables de una obligación
@@ -457,6 +505,12 @@ paths:
                 $ref: '#/components/schemas/ErrorRespuesta'
           description: ''
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '502':
           content:
             application/json:
               schema:
@@ -807,6 +861,94 @@ components:
       - ban_cod
       - ban_des
       - ban_est_reg
+    CompraAnulada:
+      type: object
+      properties:
+        evento_id:
+          type: string
+          maxLength: 128
+        empresa:
+          type: string
+          maxLength: 128
+        usuario:
+          type: string
+          maxLength: 128
+        oc_cod:
+          type: string
+          maxLength: 128
+        tipo_evento:
+          $ref: '#/components/schemas/CompraAnuladaTipoEventoEnum'
+        proveedor_doc_tip:
+          type: string
+          nullable: true
+          maxLength: 32
+        proveedor_doc_num:
+          type: string
+          nullable: true
+          maxLength: 64
+        moneda:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/MonedaEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        importe_autorizado:
+          type: string
+          nullable: true
+          pattern: ^[0-9]{1,12}(?:\.[0-9]{1,2})?$
+      required:
+      - empresa
+      - evento_id
+      - oc_cod
+      - tipo_evento
+      - usuario
+    CompraAnuladaTipoEventoEnum:
+      enum:
+      - compra.anulada
+      type: string
+      description: '* `compra.anulada` - compra.anulada'
+    CompraRegistrada:
+      type: object
+      properties:
+        evento_id:
+          type: string
+          maxLength: 128
+        empresa:
+          type: string
+          maxLength: 128
+        usuario:
+          type: string
+          maxLength: 128
+        oc_cod:
+          type: string
+          maxLength: 128
+        tipo_evento:
+          $ref: '#/components/schemas/CompraRegistradaTipoEventoEnum'
+        proveedor_doc_tip:
+          type: string
+          maxLength: 32
+        proveedor_doc_num:
+          type: string
+          maxLength: 64
+        moneda:
+          $ref: '#/components/schemas/MonedaEnum'
+        importe_autorizado:
+          type: string
+          pattern: ^[0-9]{1,12}(?:\.[0-9]{1,2})?$
+      required:
+      - empresa
+      - evento_id
+      - importe_autorizado
+      - moneda
+      - oc_cod
+      - proveedor_doc_num
+      - proveedor_doc_tip
+      - tipo_evento
+      - usuario
+    CompraRegistradaTipoEventoEnum:
+      enum:
+      - compra.registrada
+      type: string
+      description: '* `compra.registrada` - compra.registrada'
     CondicionVencimientoEnum:
       enum:
       - VIGENTE
@@ -853,6 +995,15 @@ components:
         * `A` - Activo
         * `I` - Inactivo
         * `*` - Reservado
+    EventoCompra:
+      oneOf:
+      - $ref: '#/components/schemas/CompraRegistrada'
+      - $ref: '#/components/schemas/CompraAnulada'
+      discriminator:
+        propertyName: tipo_evento
+        mapping:
+          compra.registrada: '#/components/schemas/CompraRegistrada'
+          compra.anulada: '#/components/schemas/CompraAnulada'
     MedioPago:
       type: object
       properties:
@@ -905,6 +1056,17 @@ components:
       required:
       - mon_cod
       - mon_des
+    MonedaEnum:
+      enum:
+      - PEN
+      - USD
+      type: string
+      description: |-
+        * `PEN` - PEN
+        * `USD` - USD
+    NullEnum:
+      enum:
+      - null
     OblEstEnum:
       enum:
       - REGISTRADA
@@ -1319,6 +1481,17 @@ components:
         * `RECEPCION` - Recepción
         * `RECEPCION_LINEA` - Línea de recepción
         * `CONFORMIDAD` - Conformidad
+    ResultadoEventoCompra:
+      type: object
+      properties:
+        evento_id:
+          type: string
+          maxLength: 128
+        procesado_previamente:
+          type: boolean
+      required:
+      - evento_id
+      - procesado_previamente
     Salud:
       type: object
       properties:
