@@ -403,7 +403,8 @@ def test_salud_schema_swagger_y_ruta_inexistente(cliente):
     contrato = schema.json()
     assert contrato["info"]["version"] == "0.2.0"
     rutas = contrato["paths"]
-    assert set(rutas[OBLIGACIONES]["post"]["responses"]) == {"200", "201", "400", "409"}
+    assert set(rutas[OBLIGACIONES]["post"]["responses"]) == {"200", "201", "400", "409", "502"}
+    assert set(rutas["/api/integracion/compras/eventos/"]["post"]["responses"]) == {"200", "201", "400"}
     assert "Idempotency-Key" in {param["name"] for param in rutas[OBLIGACIONES]["post"]["parameters"]}
     assert "page_size" in {param["name"] for param in rutas[OBLIGACIONES]["get"]["parameters"]}
     assert "delete" not in rutas[f"{OBLIGACIONES}{{obl_cod}}/"]

@@ -484,6 +484,7 @@ class RefCompra(models.Model):
         db_table = "f1t_ref_compra"
         verbose_name = "Referencia a Compras"
         verbose_name_plural = "Referencias a Compras"
+        indexes = [models.Index(fields=["ref_tip", "ref_ext"], name="ix_ref_compra_tipo_ext")]
         constraints = [
             models.UniqueConstraint(
                 fields=["obligacion", "ref_tip", "ref_ext"],
@@ -506,3 +507,37 @@ class HuellaAltaObligacion(models.Model):
 
     class Meta:
         db_table = "f1t_huella_alta_obligacion"
+
+
+class RegistroEventoIntegracion(models.Model):
+    """Recepción y estado referencial de Compras observado por Cuentas por Pagar."""
+
+    evento_id = models.CharField(max_length=128, unique=True)
+    empresa = models.CharField(max_length=128)
+    usuario = models.CharField(max_length=128)
+    oc_cod = models.CharField(max_length=128)
+    estado_orden = models.CharField(max_length=8)
+    proveedor_doc_tip = models.CharField(max_length=32, null=True)
+    proveedor_doc_num = models.CharField(max_length=64, null=True)
+    moneda = models.CharField(max_length=3, null=True)
+    importe_autorizado = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    procesado_por = models.CharField(max_length=128)
+    procesado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "f1t_evento_integracion"
+        indexes = [
+            models.Index(fields=["empresa", "oc_cod", "-id"], name="ix_evento_compra_empresa_oc"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(estado_orden="ANULADA") | models.Q(
+                    estado_orden="APROBADA",
+                    proveedor_doc_tip__isnull=False,
+                    proveedor_doc_num__isnull=False,
+                    moneda__isnull=False,
+                    importe_autorizado__isnull=False,
+                ),
+                name="ck_evento_compra_estado_datos",
+            ),
+        ]
