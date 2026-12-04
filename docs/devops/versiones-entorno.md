@@ -1,19 +1,19 @@
 # Matriz de versiones del entorno
 
 **Módulo:** Cuentas por Pagar — Tribu de Egresos  
-**Tarea:** [T-07 (#8)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/8)
+**Tareas:** [T-07 (#8)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/8), [T-15 (#16)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/16), [T-19 (#20)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/20)
 
-Registro de las versiones reales verificadas para ejecutar el módulo de forma reproducible en desarrollo local. La sección de Frontend y la versión de base de datos empleada en integración continua se incorporarán conforme avancen dichas configuraciones.
+Registro de las versiones reales verificadas en Backend, Base de Datos, Frontend e Integración Continua (`.github/workflows/ci.yml`).
 
 ---
 
-## 1. Entorno de ejecución y base de datos (Backend)
+## 1. Entorno de ejecución y base de datos
 
-| Componente | Versión en entorno local | Notas |
-|---|---|---|
-| Python | `3.12` (local `3.12.14`) | Ejecutado desde `backend/.venv`. |
-| PostgreSQL (local) | `19` (`19.0`) | Base local `cxp_erp_fsi` en UTF-8, puerto `5432`. |
-| PostgreSQL (CI) | *Pendiente de definición* | Se documentará al configurar el flujo en `.github/workflows/`. |
+| Componente | Versión local | Versión en CI (`.github/workflows/ci.yml`) | Notas |
+|---|---|---|---|
+| Python | `3.12` (local `3.12.14`) | `"3.12"` | Ejecutado localmente desde `backend/.venv`. |
+| PostgreSQL | `19` (`19.0`) | `postgres:16` | Base local `cxp_erp_fsi` en UTF-8; en CI `cxp_erp_fsi_test` sobre contenedor Docker. |
+| Node.js | `22+` | `"22"` | Requerido para Vite 6 y Vitest 3. |
 
 ---
 
@@ -53,6 +53,28 @@ Registro de las versiones reales verificadas para ejecutar el módulo de forma r
 
 ---
 
-## 3. Entorno de Frontend
+## 3. Dependencias de Frontend (`frontend/package.json` y `frontend/package-lock.json`)
 
-*Pendiente de incorporación una vez que el proyecto Frontend quede integrado en esta rama.*
+### 3.1 Dependencias de ejecución (`dependencies`)
+
+| Paquete | Rango en `package.json` | Versión bloqueada en `package-lock.json` | Uso principal |
+|---|---|---|---|
+| `react` | `^18.3.1` | `18.3.1` | Biblioteca de interfaz de usuario. |
+| `react-dom` | `^18.3.1` | `18.3.1` | Renderizado DOM para React 18. |
+
+### 3.2 Dependencias de desarrollo (`devDependencies`)
+
+| Paquete | Rango en `package.json` | Versión bloqueada en `package-lock.json` | Uso principal |
+|---|---|---|---|
+| `vite` | `^6.3.5` | `6.4.6` | Servidor de desarrollo y empaquetador de producción. |
+| `@vitejs/plugin-react` | `^4.5.0` | `4.7.0` | Integración oficial de React en Vite. |
+| `typescript` | `~5.9.3` | `5.9.3` | Compilador y verificación estricta de tipos (`tsc --noEmit`). |
+| `tailwindcss` | `^4.1.0` | `4.3.5` | Framework CSS utilitario v4. |
+| `@tailwindcss/vite` | `^4.1.0` | `4.3.5` | Plugin oficial de Tailwind CSS para Vite. |
+| `vitest` | `^3.2.0` | `3.2.7` | Ejecución de pruebas unitarias y de componentes. |
+| `@testing-library/react` | `^16.3.0` | `16.3.3` | Pruebas de componentes React. |
+| `@testing-library/jest-dom` | `^6.6.0` | `6.9.1` | Aserciones DOM para Vitest. |
+| `@testing-library/dom` | `^10.4.0` | `10.4.2` | Utilidades de consulta DOM para Testing Library. |
+| `jsdom` | `^26.1.0` | `26.1.0` | Entorno DOM simulado para pruebas de componentes. |
+| `@types/react` | `^18.3.0` | `18.3.32` | Definiciones de tipos para React 18. |
+| `@types/react-dom` | `^18.3.0` | `18.3.7` | Definiciones de tipos para React DOM 18. |
