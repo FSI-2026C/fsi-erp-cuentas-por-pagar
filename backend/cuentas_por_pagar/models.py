@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.db import models
 from django.db.models import Case, F, Q, Sum, Value, When
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Concat
 from django.utils import timezone
 
 
@@ -170,10 +170,16 @@ class ObligacionQuerySet(models.QuerySet):
             referencias = RefCompra.objects.filter(
                 ref_ext__icontains=busqueda
             ).values("obligacion_id")
-            consulta = consulta.filter(
+            consulta = consulta.alias(
+                comprobante_texto=Case(
+                    When(obl_doc_ser="", then=F("obl_doc_num")),
+                    default=Concat("obl_doc_ser", Value("-"), "obl_doc_num"),
+                ),
+            ).filter(
                 Q(obl_cod__icontains=busqueda)
                 | Q(obl_doc_ser__icontains=busqueda)
                 | Q(obl_doc_num__icontains=busqueda)
+                | Q(comprobante_texto__icontains=busqueda)
                 | Q(obl_con__icontains=busqueda)
                 | Q(proveedor__prv_nom__icontains=busqueda)
                 | Q(proveedor__prv_doc_num__icontains=busqueda)
