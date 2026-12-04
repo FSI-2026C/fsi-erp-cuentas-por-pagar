@@ -14,6 +14,7 @@ from .exceptions import (
     nombre_restriccion,
     traducir_integridad,
 )
+from .integraciones.servicios_integracion import validar_facturacion_contra_oc
 from .models import (
     EstadoObligacion, HuellaAltaObligacion, Moneda, Obligacion, Proveedor, RefCompra,
     TipoComprobante,
@@ -168,6 +169,15 @@ def _sincronizar_referencias(obligacion, referencias):
         )
 
 
+def _validar_referencias_oc(referencias, *, proveedor, moneda, importe, excluir=None):
+    # El orden estable evita ciclos de bloqueo al compartir varias órdenes.
+    for oc_cod in sorted(ref["ref_ext"] for ref in referencias if ref["ref_tip"] == "OC"):
+        validar_facturacion_contra_oc(
+            oc_cod=oc_cod, proveedor=proveedor, moneda=moneda,
+            importe_nuevo=Decimal(str(importe)), excluir_obl_cod=excluir,
+        )
+
+
 def _huella_persistida(obligacion):
     persistidos = {campo: getattr(obligacion, campo) for campo in HUELLA_OBLIGACION}
     persistidos["referencias_compra"] = obligacion.referencias_compra.values("ref_tip", "ref_ext")
@@ -208,6 +218,10 @@ def registrar_obligacion(*, datos, actor):
                 datos[campo] = modelo.objects.select_for_update(no_key=True).get(pk=datos[campo].pk)
             validar_alta_obligacion(datos)
             _verificar_comprobante_unico(datos)
+            _validar_referencias_oc(
+                referencias, proveedor=datos["proveedor"], moneda=datos["moneda"],
+                importe=datos["obl_imp"],
+            )
             if not datos.get("obl_cod"):
                 datos["obl_cod"] = _siguiente_codigo(Obligacion, f"OBL-{timezone.localdate().year}-")
             datos["obl_reg_act"] = actor
@@ -262,6 +276,14 @@ def modificar_obligacion(*, obligacion, datos):
                     {"proveedor": obligacion.proveedor, **documento}, excluir=obligacion.pk,
                 )
                 cambios.update(documento)
+            referencias_vigentes = (
+                obligacion.referencias_compra.values("ref_tip", "ref_ext")
+                if referencias is None else referencias
+            )
+            _validar_referencias_oc(
+                referencias_vigentes, proveedor=obligacion.proveedor, moneda=obligacion.moneda,
+                importe=obligacion.obl_imp, excluir=obligacion.pk,
+            )
             if (cambios or referencias is not None) and not hasattr(obligacion, "huella_alta"):
                 HuellaAltaObligacion.objects.create(
                     obligacion=obligacion, datos=_huella_persistida(obligacion),
