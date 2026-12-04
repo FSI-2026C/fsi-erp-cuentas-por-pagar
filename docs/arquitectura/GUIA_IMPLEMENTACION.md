@@ -43,6 +43,16 @@ backend/
     serializers.py        validación de datos de entrada y salida
     views.py              endpoints de la API
     urls.py               rutas bajo /api/
+    services.py           operaciones transaccionales del módulo
+    integraciones/        contratos internos preliminares y sustituibles (T-18)
+      contratos.py        DTO inmutables
+      puertos.py          interfaces de Compras, Control de Activos y Motor Contable
+      configuracion.py    selección del adaptador de Compras según settings
+      traductores.py      validación de eventos y proyecciones de lectura
+      servicios_integracion.py  sincronización de eventos y facturación contra OC
+      adaptadores/
+        compras_simulado.py  órdenes y cola de eventos en memoria
+        compras_http.py      transporte HTTP de eventos de Compras
     admin.py              revisión de datos en Django Admin
     tests/
 ```
@@ -59,6 +69,8 @@ backend/
 | `serializers.py` | Valida los datos que entran y define los que salen; produce los mensajes de error. |
 | `views.py` | Endpoints de la API; reciben la petición, usan serializers y modelos y responden JSON. |
 | `urls.py` | Rutas del módulo bajo el prefijo `/api/`. |
+| `services.py` | Ejecuta las operaciones del módulo y coordina su persistencia transaccional. |
+| `integraciones/` | Aísla los contratos preliminares de los módulos externos, el transporte de eventos y las proyecciones de lectura. Los puntos de sustitución están en la [nota técnica de T-18](../desarrollo/arquitectura.md). |
 | `admin.py` | Registro de los modelos en Django Admin para revisar y cargar datos sin el frontend. |
 | `tests/` | Pruebas con pytest y pytest-django. |
 
