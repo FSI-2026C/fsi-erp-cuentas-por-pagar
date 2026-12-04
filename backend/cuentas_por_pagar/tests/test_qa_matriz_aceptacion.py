@@ -139,3 +139,57 @@ def test_carga_sql_con_esquema_0004_e_idempotencia(semillas, cargar_semillas):
     assert [list(modelo.objects.order_by("pk").values_list()) for modelo in modelos] == primera_carga
 
 
+def test_cp01_alta_factura_pen(cliente, payload):
+    creada = alta(cliente, payload, obl_doc_ser="F001")
+    assert (creada["moneda"], creada["obl_doc_ser"], creada["obl_est"]) == ("PEN", "F001", "REGISTRADA")
+    assert (creada["obl_imp"], creada["saldo"], creada["total_pagado"]) == ("125.50", "125.50", "0.00")
+
+
+def test_cp02_alta_recibo_usd_sin_serie(cliente, payload):
+    creada = alta(cliente, payload, moneda="USD", tipo_comprobante="14", obl_doc_ser="")
+    assert (creada["moneda"], creada["obl_doc_ser"], creada["saldo"]) == ("USD", "", "125.50")
+    assert Obligacion.objects.get(pk=creada["obl_cod"]).obl_doc_ser == ""
+
+
+@pytest.mark.parametrize("importe", ["0.00", "-50.00"])
+def test_cp03_restriccion_importe_positivo(cliente, payload, importe):
+    error_api(cliente.post(OBLIGACIONES, {**payload, "obl_imp": importe}, format="json"),
+              400, "ERROR_VALIDACION", "obl_imp")
+    creada = alta(cliente, payload)
+    consulta = Obligacion.objects.filter(pk=creada["obl_cod"])
+    rechazo_bd("ck_obligacion_importe_positivo", consulta.update, obl_imp=Decimal(importe))
+    assert consulta.get().obl_imp == Decimal("125.50")
+
+
+@pytest.mark.parametrize("importe", ["1.234", "1000000000000.00", "NaN", "Infinity"])
+def test_cp03_servicio_rechaza_importe_incompatible_con_la_precision(datos_obligacion, importe):
+    with pytest.raises(ValidationError) as error:
+        registrar_obligacion(datos={**datos_obligacion, "obl_imp": Decimal(importe)}, actor=ACTOR)
+    assert "obl_imp" in error.value.detail
+    assert not Obligacion.objects.filter(obl_sol_cod=datos_obligacion["obl_sol_cod"]).exists()
+
+
+def test_cp04_restriccion_de_fechas(cliente, payload):
+    anterior = date.fromisoformat(payload["obl_fec_emi"]) - timedelta(days=1)
+    error_api(cliente.post(OBLIGACIONES, {**payload, "obl_fec_ven": anterior.isoformat()}, format="json"),
+              400, "ERROR_VALIDACION", "obl_fec_ven")
+    creada = alta(cliente, payload)
+    consulta = Obligacion.objects.filter(pk=creada["obl_cod"])
+    rechazo_bd("ck_obligacion_vencimiento_valido", consulta.update, obl_fec_ven=anterior)
+
+
+def test_cp05_referenciales_inactivos_y_serie_obligatoria(cliente, payload):
+    for campo, modelo, estado in (
+        ("proveedor", Proveedor, "prv_est_reg"),
+        ("tipo_comprobante", TipoComprobante, "doc_tip_est_reg"),
+        ("moneda", Moneda, "mon_est_reg"),
+    ):
+        consulta = modelo.objects.filter(pk=payload[campo])
+        consulta.update(**{estado: "I"})
+        error_api(cliente.post(OBLIGACIONES, payload, format="json"), 400, "ERROR_VALIDACION", campo)
+        consulta.update(**{estado: "A"})
+    error_api(cliente.post(OBLIGACIONES, {**payload, "obl_doc_ser": " "}, format="json"),
+              400, "ERROR_VALIDACION", "obl_doc_ser")
+    assert not Obligacion.objects.exists()
+
+
