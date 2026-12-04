@@ -185,12 +185,24 @@ Consultar y modificar siguen el mismo recorrido. **Anular** no elimina el regist
 
 ## 9. Configuración y ejecución
 
-Esta sección se completará con los pasos de instalación y ejecución cuando existan los proyectos, con los aportes de T-07 (entornos), T-11 (backend y PostgreSQL) y T-14 (frontend). Hasta entonces solo indica qué tarea aporta cada parte.
+### Requisitos previos
 
-| Qué | Aporte a esta sección | Tarea |
-|---|---|---|
-| Entornos, variables, versiones y automatización | Pasos de preparación del entorno | [T-07](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/8) |
-| Creación, configuración y ejecución del backend y PostgreSQL | Pasos de instalación y ejecución del backend | [T-11](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/12) |
-| Creación, configuración y ejecución del frontend | Pasos de instalación y ejecución del frontend | [T-14](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/15) |
+- Python `3.12+` y `pip`
+- PostgreSQL `16+` activo en `localhost:5432`
+- Node.js `22+` y `npm`
 
-Orden general previsto: preparar el entorno (T-07), levantar el backend con PostgreSQL (T-11), levantar el frontend (T-14) y comprobar la comunicación mediante la API (T-17).
+### Preparación y ejecución en entorno local
+
+1. **Base de datos PostgreSQL:** crear la base de datos local `cxp_erp_fsi` (UTF-8).
+2. **Backend (`backend/`):**
+   - Copiar `backend/.env.example` hacia `backend/.env` y definir `SECRET_KEY` y credenciales locales (`DB_NAME=cxp_erp_fsi`, `DB_USER`, `DB_PASSWORD`).
+   - Crear el entorno virtual `python -m venv backend/.venv`, activar e instalar `pip install -r backend/requirements.txt`.
+   - Aplicar migraciones y cargar catálogos SUNAT base:
+     - `python manage.py migrate`
+     - `python manage.py cargar_catalogos`
+     - *(Opcional en pruebas)* Cargar datos demostrativos con `psql -d cxp_erp_fsi -f database/02_datos_prueba.sql`.
+   - Iniciar el servidor REST: `python manage.py runserver 8000` (Swagger disponible en `http://localhost:8000/api/docs/`).
+3. **Frontend (`frontend/`):**
+   - Opcionalmente copiar `frontend/.env.example` hacia `frontend/.env` (`VITE_API_URL=http://localhost:8000/api`).
+   - Instalar dependencias (`npm ci`) e iniciar en modo desarrollo (`npm run dev` en `http://localhost:5173`).
+4. **Verificación integral reproducible:** ejecutar desde la raíz `powershell -ExecutionPolicy Bypass -File .\scripts\verificar_entorno.ps1`.
