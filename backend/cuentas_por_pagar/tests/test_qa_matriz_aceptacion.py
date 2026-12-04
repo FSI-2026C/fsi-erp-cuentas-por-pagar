@@ -193,3 +193,45 @@ def test_cp05_referenciales_inactivos_y_serie_obligatoria(cliente, payload):
     assert not Obligacion.objects.exists()
 
 
+def test_cp06_duplicidad_documental_api_y_bd(cliente, payload):
+    creada = alta(cliente, payload, obl_doc_ser="F001")
+    error_api(cliente.post(OBLIGACIONES, {**payload, "obl_sol_cod": "otro-token"}, format="json"),
+              409, "COMPROBANTE_DUPLICADO")
+    original = Obligacion.objects.get(pk=creada["obl_cod"])
+    original.obl_cod = "OBL-QA-DUPLICADA"
+    original.obl_sol_cod = "otro-token"
+    rechazo_bd("uq_obligacion_comprobante_vigente", original.save, force_insert=True)
+    assert Obligacion.objects.count() == 1
+
+
+def test_cp07_reingreso_con_historial(cliente, payload):
+    primera = alta(cliente, payload)
+    respuesta = anular(cliente, primera["obl_cod"], motivo=MOTIVO, actor=ACTOR)
+    assert respuesta.status_code == 200, respuesta.data
+    segunda = alta(cliente, payload, obl_sol_cod="correccion-qa")
+    assert (segunda["obl_doc_ser"], segunda["obl_doc_num"]) == (primera["obl_doc_ser"], primera["obl_doc_num"])
+    assert segunda["obl_cod"] != primera["obl_cod"]
+    assert cliente.get(detalle(primera["obl_cod"])).data == respuesta.data
+    assert Obligacion.objects.count() == 2
+
+
+def test_cp08_reenvio_identico(cliente, payload):
+    creada = alta(cliente, payload)
+    reenvio = cliente.post(OBLIGACIONES, payload, format="json")
+    assert reenvio.status_code == 200, reenvio.data
+    assert reenvio.data == creada
+    assert Obligacion.objects.count() == 1
+
+
+def test_cp09_reenvio_con_datos_distintos(cliente, payload):
+    creada = alta(cliente, payload)
+    otro = Proveedor.objects.create(
+        prv_cod="PRV-QA", prv_doc_tip="1", prv_doc_num="01234567", prv_nom="Proveedor QA", prv_est_reg="A",
+    )
+    for cambios in ({"obl_imp": "125.51"}, {"proveedor": otro.pk}, {"obl_doc_num": "000-002"}):
+        error_api(cliente.post(OBLIGACIONES, {**payload, **cambios}, format="json"),
+                  409, "CONFLICTO_IDEMPOTENCIA")
+    assert Obligacion.objects.count() == 1
+    assert cliente.get(detalle(creada["obl_cod"])).data == creada
+
+
