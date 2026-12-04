@@ -142,6 +142,11 @@ class Proveedor(models.Model):
 class ObligacionQuerySet(models.QuerySet):
     """Consultas reutilizables y cálculo derivado de saldo para obligaciones."""
 
+    ORDENES = (
+        "-obl_reg_ins", "obl_fec_emi", "-obl_fec_emi", "obl_fec_ven",
+        "-obl_fec_ven", "obl_imp", "-obl_imp",
+    )
+
     def vigentes(self):
         return self.filter(obl_est=EstadoObligacion.REGISTRADA)
 
@@ -156,6 +161,61 @@ class ObligacionQuerySet(models.QuerySet):
         if not token:
             return None
         return self.filter(obl_sol_cod=token).first()
+
+    def filtrar(self, params):
+        consulta = self
+        busqueda = params.get("q", "").strip()
+        if busqueda:
+            # La subconsulta evita multiplicar los pagos por cada referencia coincidente.
+            referencias = RefCompra.objects.filter(
+                ref_ext__icontains=busqueda
+            ).values("obligacion_id")
+            consulta = consulta.filter(
+                Q(obl_cod__icontains=busqueda)
+                | Q(obl_doc_ser__icontains=busqueda)
+                | Q(obl_doc_num__icontains=busqueda)
+                | Q(obl_con__icontains=busqueda)
+                | Q(proveedor__prv_nom__icontains=busqueda)
+                | Q(proveedor__prv_doc_num__icontains=busqueda)
+                | Q(pk__in=referencias)
+            ).distinct()
+
+        campos = {
+            "estado": "obl_est",
+            "proveedor": "proveedor_id",
+            "moneda": "moneda_id",
+            "tipo_comprobante": "tipo_comprobante_id",
+            "fecha_emision_desde": "obl_fec_emi__gte",
+            "fecha_emision_hasta": "obl_fec_emi__lte",
+            "fecha_vencimiento_desde": "obl_fec_ven__gte",
+            "fecha_vencimiento_hasta": "obl_fec_ven__lte",
+        }
+        consulta = consulta.filter(**{
+            campo: params[parametro]
+            for parametro, campo in campos.items()
+            if params.get(parametro)
+        })
+        vencimiento = params.get("vencimiento")
+        if vencimiento == "VIGENTE":
+            consulta = consulta.vigentes().filter(obl_fec_ven__gte=timezone.localdate())
+        elif vencimiento == "VENCIDA":
+            consulta = consulta.vencidas()
+        elif vencimiento == "NO_APLICA":
+            consulta = consulta.anuladas()
+
+        estado_pago = params.get("estado_pago")
+        pagos = {
+            "PENDIENTE": Q(total_pagado__lte=0),
+            "PARCIAL": Q(total_pagado__gt=0, total_pagado__lt=F("obl_imp")),
+            "PAGADA": Q(total_pagado__gte=F("obl_imp")),
+        }
+        if estado_pago in pagos:
+            consulta = consulta.vigentes().filter(pagos[estado_pago])
+        elif estado_pago == "NO_APLICA":
+            consulta = consulta.anuladas()
+
+        orden = params.get("orden")
+        return consulta.order_by(orden if orden in self.ORDENES else "-obl_reg_ins", "pk")
 
     def con_saldo(self):
         decimal_field = models.DecimalField(max_digits=14, decimal_places=2)
@@ -424,6 +484,7 @@ class RefCompra(models.Model):
         db_table = "f1t_ref_compra"
         verbose_name = "Referencia a Compras"
         verbose_name_plural = "Referencias a Compras"
+        indexes = [models.Index(fields=["ref_tip", "ref_ext"], name="ix_ref_compra_tipo_ext")]
         constraints = [
             models.UniqueConstraint(
                 fields=["obligacion", "ref_tip", "ref_ext"],
@@ -433,3 +494,50 @@ class RefCompra(models.Model):
 
     def __str__(self):
         return f"{self.obligacion_id} / {self.ref_tip} / {self.ref_ext}"
+
+
+class HuellaAltaObligacion(models.Model):
+    """Datos originales del alta para verificar reenvíos tras una modificación."""
+
+    obligacion = models.OneToOneField(
+        Obligacion, on_delete=models.CASCADE, primary_key=True,
+        db_column="obl_cod", related_name="huella_alta",
+    )
+    datos = models.JSONField()
+
+    class Meta:
+        db_table = "f1t_huella_alta_obligacion"
+
+
+class RegistroEventoIntegracion(models.Model):
+    """Recepción y estado referencial de Compras observado por Cuentas por Pagar."""
+
+    evento_id = models.CharField(max_length=128, unique=True)
+    empresa = models.CharField(max_length=128)
+    usuario = models.CharField(max_length=128)
+    oc_cod = models.CharField(max_length=128)
+    estado_orden = models.CharField(max_length=8)
+    proveedor_doc_tip = models.CharField(max_length=32, null=True)
+    proveedor_doc_num = models.CharField(max_length=64, null=True)
+    moneda = models.CharField(max_length=3, null=True)
+    importe_autorizado = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    procesado_por = models.CharField(max_length=128)
+    procesado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "f1t_evento_integracion"
+        indexes = [
+            models.Index(fields=["empresa", "oc_cod", "-id"], name="ix_evento_compra_empresa_oc"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(estado_orden="ANULADA") | models.Q(
+                    estado_orden="APROBADA",
+                    proveedor_doc_tip__isnull=False,
+                    proveedor_doc_num__isnull=False,
+                    moneda__isnull=False,
+                    importe_autorizado__isnull=False,
+                ),
+                name="ck_evento_compra_estado_datos",
+            ),
+        ]

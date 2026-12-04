@@ -93,7 +93,17 @@ Cada pago se aplicará dentro de una transacción (`transaction.atomic`): el bac
 
 ## 5. Integración con el ERP
 
-El ERP utiliza las tecnologías acordadas entre los módulos: Python con Django REST Framework para el backend, React con Vite y TypeScript para el frontend, PostgreSQL como base de datos y Tailwind CSS para los estilos. Cuentas por Pagar adopta este conjunto tecnológico y se integra mediante contratos de API REST con intercambio de JSON. La información compartida y las responsabilidades de cada módulo se coordinan con los equipos correspondientes.
+El ERP utiliza Python con Django REST Framework, React con Vite y TypeScript, PostgreSQL y Tailwind CSS. En el Bloque D, Parte 1 (T-18 #19), Cuentas por Pagar incorpora puertos, adaptadores y traductores para preparar el intercambio de información. Los DTO, las rutas HTTP, las cabeceras y las reglas de sincronización de este incremento son propuestas internas sustituibles, sujetas a confirmación bilateral.
+
+### Compras
+
+- El puerto `PuertoCompras` admite un adaptador en memoria y un adaptador HTTP preliminar para consultar eventos pendientes y confirmar su recepción. En modo HTTP la resolución de órdenes para HU-01 se basa en los eventos que CxP ha persistido en PostgreSQL.
+- La ruta interna `POST /api/integracion/compras/eventos/` registra `compra.registrada` y `compra.anulada` por `evento_id` único. El primer procesamiento responde `201` y un reintento válido responde `200` con `procesado_previamente=true`. El registro local prevalece sobre el simulador y una anulación sincronizada conserva prioridad ante registros tardíos de la misma orden.
+- El alta o la edición de una obligación con una referencia `OC` conocida aplica coincidencia de proveedor y moneda, rechazo de órdenes anuladas y comprobación del saldo por facturar. PostgreSQL coordina la validación y la recepción de eventos con un bloqueo consultivo transaccional por OC. El acumulado incluye solo obligaciones `REGISTRADA`. Una OC desconocida conserva su carácter informativo y permite el flujo manual de HU-01.
+
+### Control de Activos y Motor Contable
+
+Las proyecciones inmutables de lectura exponen datos de `Obligacion` para revisión con los equipos consumidores. Las decisiones de clasificación patrimonial, recepción de almacén, cuentas, asientos, impuestos y reversión corresponden a sus módulos propietarios. La autenticación, los esquemas definitivos y el mecanismo de intercambio quedan pendientes de coordinación bilateral. [Mapa de cambios para la integración](../desarrollo/arquitectura.md)
 
 ## Referencias
 
