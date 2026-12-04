@@ -35,3 +35,24 @@ finally {
     Pop-Location
 }
 
+Push-Location $FrontendDir
+try {
+    if (-not (Test-Path (Join-Path $FrontendDir "node_modules"))) {
+        Write-Output "=== Instalando dependencias npm ==="
+        npm ci --no-audit --no-fund; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+
+    Write-Output "=== [4/6] Verificando tipos TypeScript ==="
+    npx tsc --noEmit; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Output "=== [5/6] Ejecutando pruebas Vitest ==="
+    npm test; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Output "=== [6/6] Compilando Frontend para producción ==="
+    npm run build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+finally {
+    Pop-Location
+}
+
+Write-Output "=== Verificación completa exitosa ==="
