@@ -155,3 +155,15 @@ ALTER TABLE "f1t_obligacion" ADD CONSTRAINT "ck_obligacion_estado_valido" CHECK 
 --
 ALTER TABLE "f1t_obligacion" ADD CONSTRAINT "ck_obligacion_anulacion_coherente" CHECK ((("obl_anu_act" = '' AND "obl_anu_ins" IS NULL AND "obl_anu_mot" = '' AND "obl_est" = 'REGISTRADA') OR ("obl_anu_ins" IS NOT NULL AND "obl_est" = 'ANULADA' AND NOT ("obl_anu_mot" = '') AND NOT ("obl_anu_act" = ''))));
 COMMIT;
+
+-- =============================================================================
+-- Migración: cuentas_por_pagar 0003_huella_alta_obligacion
+-- =============================================================================
+BEGIN;
+--
+-- Create model HuellaAltaObligacion
+--
+CREATE TABLE "f1t_huella_alta_obligacion" ("obl_cod" varchar(64) NOT NULL PRIMARY KEY, "datos" jsonb NOT NULL);
+ALTER TABLE "f1t_huella_alta_obligacion" ADD CONSTRAINT "f1t_huella_alta_obli_obl_cod_a293508a_fk_f1t_oblig" FOREIGN KEY ("obl_cod") REFERENCES "f1t_obligacion" ("obl_cod") DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX "f1t_huella_alta_obligacion_obl_cod_a293508a_like" ON "f1t_huella_alta_obligacion" ("obl_cod" varchar_pattern_ops);
+COMMIT;
