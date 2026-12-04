@@ -6,50 +6,48 @@
 
 ## 1. Responsabilidad y alcance
 
-Establecer un entorno local reproducible para Backend (Python 3.12, Django, DRF, PostgreSQL), Frontend (Node.js, React, Vite, TypeScript, Tailwind CSS), automatizar las verificaciones continuas y documentar los procedimientos de instalación, ejecución y preparación de la versión compartida de pruebas sin exponer credenciales en el control de versiones.
+Establecer un entorno local reproducible para Backend (Python 3.12, Django, DRF, PostgreSQL) y Frontend (Node.js, React, Vite, TypeScript, Tailwind CSS), automatizar las verificaciones continuas mediante GitHub Actions y scripts locales, y preparar la versión compartida de pruebas sin exponer secretos ni credenciales.
 
 ## 2. Implementación actual
 
-### 2.1 Requisitos base del entorno local
+### 2.1 Entorno reproducible y variables (`T-07`)
 
-| Componente | Versión requerida / verificada | Propósito |
-|---|---|---|
-| Python | 3.12+ (verificado en 3.12.14) | Ejecución de Django 6.1.3 y herramientas de prueba (`pytest`). |
-| PostgreSQL | 16+ (verificado en 19.0 local) | Base de datos relacional del módulo (`cxp_erp_fsi`). |
-| Node.js y npm | Node 22+ / npm 10+ (verificado Node 24.19.0, npm 11.13.0) | Compilación y pruebas del proyecto React + Vite. |
+- `backend/.env.example`: declara las variables necesarias (`SECRET_KEY`, `DEBUG`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `INTEGRACION_COMPRAS_MODO`, `COMPRAS_BASE_URL`, `COMPRAS_TIMEOUT_SEG`, `ERP_CODIGO_EMPRESA`) sin valores secretos.
+- `frontend/.env.example`: declara `VITE_API_URL=http://localhost:8000/api`.
+- `.gitignore`: excluye `.env`, `.env.*` (con excepción explícita de `.env.example`), `.venv/`, `node_modules/`, `dist/` y cachés de prueba.
+- Docker / Docker Compose: evaluado y mantenido como opcional no incorporado en este incremento, dado que el equipo acordó ejecución nativa con `venv`, `npm` y PostgreSQL local, evitando duplicar archivos de infraestructura sin acuerdos de despliegue unificado con los otros módulos del ERP.
 
-### 2.2 Variables de entorno (plantillas versionadas)
+### 2.2 Automatización de verificaciones (`T-15`)
 
-- `backend/.env.example`: define `SECRET_KEY`, `DEBUG`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `INTEGRACION_COMPRAS_MODO`, `COMPRAS_BASE_URL`, `COMPRAS_TIMEOUT_SEG` y `ERP_CODIGO_EMPRESA`. El archivo real `backend/.env` permanece excluido mediante `.gitignore`.
-- `frontend/.env.example`: define `VITE_API_URL=http://localhost:8000/api` para consumo del servidor Django REST Framework en desarrollo local.
+- `.github/workflows/ci.yml`: ejecuta dos trabajos independientes en cada `push` o `pull_request`:
+  - **`backend`**: levanta servicio `postgres:16`, configura Python `3.12`, instala `backend/requirements.txt`, valida `manage.py check`, `makemigrations --check --dry-run`, `migrate`, `cargar_catalogos`, consistencia del esquema `openapi.yaml` con `spectacular --validate --fail-on-warn` y ejecuta `pytest -v`.
+  - **`frontend`**: configura Node `22`, instala con `npm ci`, ejecuta `npx tsc --noEmit`, `npm test` y `npm run build`.
+- `scripts/verificar_entorno.ps1`: reproduce localmente la misma secuencia completa de 6 verificaciones sobre Windows PowerShell.
 
-### 2.3 Procedimiento inicial de levantamiento local
+### 2.3 Preparación de versión compartida de pruebas (`T-19`)
 
-1. Crear la base de datos local en PostgreSQL (`cxp_erp_fsi`) con codificación `UTF8`.
-2. Copiar `backend/.env.example` hacia `backend/.env` completando `SECRET_KEY` y credenciales locales.
-3. Crear el entorno virtual `backend/.venv`, instalar `backend/requirements.txt` y ejecutar `python manage.py migrate`.
-4. Copiar `frontend/.env.example` hacia `frontend/.env` cuando se requiera personalizar la URL de la API.
-
-*Nota sobre Docker:* Se evaluó Docker Compose como alternativa opcional, pero dado que los demás módulos del ERP trabajan en repositorios independientes y el entorno local acordado ejecuta PostgreSQL, Python `venv` y Node `npm` de forma directa, se mantiene la configuración nativa para evitar duplicidad operativa en HU-01.
+- Para levantar la versión local de pruebas destinada a QA (`T-20`):
+  1. Aplicar migraciones (`python manage.py migrate`) y cargar catálogos SUNAT (`python manage.py cargar_catalogos`).
+  2. Cargar el conjunto reproducible de datos ficticios (`psql -d cxp_erp_fsi -f database/02_datos_prueba.sql`).
+  3. Iniciar Backend en `http://localhost:8000` (`python manage.py runserver 8000`) y Frontend en `http://localhost:5173` (`npm run dev` o servir `frontend/dist` tras `npm run build`).
 
 ## 3. Componentes y archivos relevantes
 
 | Archivo | Función |
 |---|---|
-| `backend/.env.example` | Plantilla de configuración del servidor Django, PostgreSQL e integración. |
-| `frontend/.env.example` | Plantilla de URL base de la API REST para Vite. |
-| `.gitignore` | Exclusión de `.env`, `.env.*` (salvo `.env.example`), `.venv/`, `node_modules/` y `dist/`. |
-| `docs/desarrollo/devops.md` | Seguimiento de configuración de entornos, CI y preparación de pruebas. |
+| `.github/workflows/ci.yml` | Flujo de integración continua para Backend (con PostgreSQL) y Frontend. |
+| `scripts/verificar_entorno.ps1` | Script de verificación integral reproducible en entorno local Windows. |
+| `backend/.env.example` / `frontend/.env.example` | Plantillas limpias de variables de entorno. |
+| `docs/arquitectura/GUIA_IMPLEMENTACION.md` | Sección 9 actualizada con pasos reales de instalación y ejecución. |
+| `docs/desarrollo/devops.md` | Seguimiento consolidado de entornos, CI y preparación de pruebas. |
 
 ## 4. Consideraciones para la integración
 
-- Las variables `INTEGRACION_COMPRAS_MODO`, `COMPRAS_BASE_URL` y `COMPRAS_TIMEOUT_SEG` en `backend/.env.example` y `backend/config/settings.py` permiten conmutar de modo `SIMULADO` a `HTTP` sin modificar el código del módulo cuando el servicio de Compras esté desplegado.
-- Si el equipo adopta Docker Compose o autenticación centralizada entre módulos, deberán agregarse las variables de enlace (`AUTH_JWKS_URL` o encabezados de servicio) en `backend/.env.example`, `backend/config/settings.py` y `.github/workflows/ci.yml`.
+- Cuando se despliegue un entorno integrado con los demás módulos del ERP (Compras, Control de Activos, Motor Contable), deberá añadirse la URL real de Compras en `COMPRAS_BASE_URL` y cambiar `INTEGRACION_COMPRAS_MODO=HTTP` en `backend/.env` (y en los secretos/entornos del workflow `.github/workflows/ci.yml` si se incorporan pruebas de contrato contra el servicio real).
 
 ## 5. Verificaciones realizadas
 
-- Verificación de creación de `cxp_erp_fsi` en PostgreSQL 19 (`localhost:5432`) y aplicación limpia de migraciones desde `backend/.venv` (Python 3.12.14).
-- Confirmación con `git status` de que `backend/.env` y `backend/.venv/` permanecen ignorados por `.gitignore`.
+- Ejecución completa de `powershell -ExecutionPolicy Bypass -File .\scripts\verificar_entorno.ps1` con código de salida `0` cubriendo los 6 pasos: `manage.py check`, `makemigrations --check --dry-run`, `migrate`, `cargar_catalogos`, `spectacular --validate --fail-on-warn`, `pytest` (`83 passed`), `tsc --noEmit`, `vitest run` (`16 passed`) y `vite build`.
 
 ## 6. Registro de cambios
 
@@ -57,3 +55,6 @@ Establecer un entorno local reproducible para Backend (Python 3.12, Django, DRF,
 |---|---|---|---|
 | 2026-12-01 14:45 | Incorporación de plantilla de entorno para Frontend | `frontend/.env.example` | `#8` |
 | 2026-12-01 15:30 | Documentación inicial de entornos reproducibles y evaluación de Docker | `docs/desarrollo/devops.md` | `#8` |
+| 2026-12-03 20:15 | Configuración de workflow CI para Backend y Frontend | `.github/workflows/ci.yml` | `#16` |
+| 2026-12-03 20:45 | Creación de script local reproducible de verificación integral | `scripts/verificar_entorno.ps1` | `#16`, `#20` |
+| 2026-12-03 21:30 | Actualización de guía de ejecución y documentación DevOps con resultados reales | `docs/arquitectura/GUIA_IMPLEMENTACION.md`, `docs/desarrollo/devops.md` | `#20` |
