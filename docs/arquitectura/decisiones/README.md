@@ -36,3 +36,4 @@ Cada registro sigue esta estructura:
 | [ADR-007](ADR-007-importes-decimales-como-texto.md) | Importes decimales serializados como texto | Aceptada — implementada en el módulo | 2026-12-02 |
 | [ADR-008](ADR-008-capa-servicios-transaccional.md) | Capa de servicios transaccional | Aceptada — implementada en el módulo | 2026-12-02 |
 | [ADR-009](ADR-009-puertos-adaptadores-integracion.md) | Puertos y adaptadores para integración externa | Aceptada — implementada en el módulo (contratos externos pendientes de acuerdo) | 2026-12-04 |
+| [ADR-010](ADR-010-bloqueo-consultivo-orden-compra.md) | Bloqueo consultivo por orden de compra | Aceptada — implementada en el módulo (reglas definitivas sujetas a contrato) | 2026-12-04 |
