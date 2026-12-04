@@ -3,6 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from . import services
+from .integraciones.contratos import PATRON_IMPORTE_AUTORIZADO
 from .models import (
     ESTADOS_REGISTRO,
     Banco,
@@ -259,6 +260,36 @@ class ErrorRespuestaSerializer(serializers.Serializer):
     codigo = serializers.CharField()
     mensaje = serializers.CharField()
     errores = serializers.DictField()
+
+
+class EventoCompraEntradaSerializer(serializers.Serializer):
+    evento_id = serializers.CharField(max_length=128)
+    empresa = serializers.CharField(max_length=128)
+    usuario = serializers.CharField(max_length=128)
+    oc_cod = serializers.CharField(max_length=128)
+
+
+class CompraRegistradaSerializer(EventoCompraEntradaSerializer):
+    tipo_evento = serializers.ChoiceField(choices=["compra.registrada"])
+    proveedor_doc_tip = serializers.CharField(max_length=32)
+    proveedor_doc_num = serializers.CharField(max_length=64)
+    moneda = serializers.ChoiceField(choices=["PEN", "USD"])
+    importe_autorizado = serializers.RegexField(regex=PATRON_IMPORTE_AUTORIZADO)
+
+
+class CompraAnuladaSerializer(EventoCompraEntradaSerializer):
+    tipo_evento = serializers.ChoiceField(choices=["compra.anulada"])
+    proveedor_doc_tip = serializers.CharField(max_length=32, required=False, allow_null=True)
+    proveedor_doc_num = serializers.CharField(max_length=64, required=False, allow_null=True)
+    moneda = serializers.ChoiceField(choices=["PEN", "USD"], required=False, allow_null=True)
+    importe_autorizado = serializers.RegexField(
+        regex=PATRON_IMPORTE_AUTORIZADO, required=False, allow_null=True,
+    )
+
+
+class ResultadoEventoCompraSerializer(serializers.Serializer):
+    evento_id = serializers.CharField(max_length=128)
+    procesado_previamente = serializers.BooleanField()
 
 
 class SaludSerializer(serializers.Serializer):

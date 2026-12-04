@@ -3,6 +3,7 @@ from rest_framework.routers import SimpleRouter
 
 from .views import (
     BancoAPIView,
+    EventoCompraAPIView,
     MedioPagoAPIView,
     MonedaAPIView,
     ObligacionViewSet,
@@ -20,6 +21,7 @@ router.register("proveedores", ProveedorViewSet, basename="proveedor")
 
 urlpatterns = [
     path("salud/", SaludAPIView.as_view(), name="salud"),
+    path("integracion/compras/eventos/", EventoCompraAPIView.as_view(), name="evento-compra"),
     path("catalogos/tipos-comprobante/", TipoComprobanteAPIView.as_view(), name="tipos-comprobante"),
     path("catalogos/monedas/", MonedaAPIView.as_view(), name="monedas"),
     path("catalogos/medios-pago/", MedioPagoAPIView.as_view(), name="medios-pago"),
