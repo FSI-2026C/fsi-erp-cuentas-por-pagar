@@ -1,28 +1,31 @@
 # Frontend
 
-Contendrá la interfaz del módulo: proyecto React con Vite y TypeScript, estilos con Tailwind CSS y las pantallas del CRUD, que consumen la API del backend.
+Interfaz web operativa del módulo de Cuentas por Pagar implementada con React, Vite, TypeScript estricto y Tailwind CSS, conectada a la API REST del backend.
 
 - **Responsable:** José Manuel Morocco Saico (`JoseMorocco`, Frontend). *(Nota: los commits históricos `c8d12fa` y `b1db9a3` registraron otra asignación sin evidencia de reasignación en los issues #15 y #18; se conserva la asignación oficial registrada en el tablero y planificación).*
-- **Tareas:** [T-14](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/15) (proyecto y pantallas) y [T-17](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/18) (conexión con la API).
+- **Tareas:** [T-14 (#15)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/15) y [T-17 (#18)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/18).
 
-La carpeta permanece vacía hasta T-14. Ver la [guía de implementación](../docs/arquitectura/GUIA_IMPLEMENTACION.md).
+Ver el detalle en [docs/desarrollo/frontend.md](../docs/desarrollo/frontend.md) y los bocetos originales en [docs/bocetos/README.md](../docs/bocetos/README.md).
 
-## Estructura prevista
-
-Árbol orientativo; los archivos se crean en T-14 y T-17.
+## Estructura implementada
 
 ```text
 frontend/
   package.json
+  package-lock.json
+  tsconfig.json
   vite.config.ts
+  index.html
+  .env.example
   src/
-    api/                  llamadas a la API (fetch)
-    types/                interfaces TypeScript según el contrato de API
-    components/           componentes reutilizables (formularios, tablas, mensajes)
-    pages/                pantallas del CRUD de obligaciones
+    api/                  cliente HTTP tipado y consumo de endpoints /api/
+    types/                interfaces TypeScript con montos decimales como string
+    utils/                formateo exacto, rutas y validaciones
+    hooks/                hooks personalizados de consulta y mutación
+    components/           layout ERP, filtros, tabla, badges y modal de anulación
+    pages/                listado, formulario, detalle y maestro de proveedores
+    __tests__/            pruebas unitarias y de componentes con Vitest
     App.tsx
-    main.tsx              punto de entrada de React
-    index.css             importación de Tailwind CSS
+    main.tsx
+    index.css
 ```
-
-El responsable de cada tarea puede ajustar los nombres al crear el proyecto, siempre que respete la separación de capas. La explicación de cada elemento está en la [guía de implementación](../docs/arquitectura/GUIA_IMPLEMENTACION.md#3-estructura-prevista-de-backend-y-frontend).

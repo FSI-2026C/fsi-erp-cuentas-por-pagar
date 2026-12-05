@@ -1,16 +1,10 @@
 # Base de datos
 
-Contiene referencias SQL de las migraciones y datos de prueba para PostgreSQL. La estructura se define en los modelos de Django y se aplica mediante sus migraciones.
+Contiene las referencias SQL generadas desde las migraciones de Django y los datos reproducibles de prueba para PostgreSQL. La estructura se define únicamente en `backend/cuentas_por_pagar/models.py` y se aplica mediante `python manage.py migrate`.
 
 | Script | Contenido | Responsable | Tarea |
 |---|---|---|---|
-| `01_estructura.sql` | SQL de una migración específica obtenido con `sqlmigrate`, identificado por aplicación y migración. Referencia documental; no se edita a mano ni sustituye a `migrate`. | Fernando Gerson Luque Guevara (Backend) | [T-12](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/13) |
-| `02_datos_prueba.sql` | Registros de ejemplo, escritos aparte. | Flor de Liz Velazque Quispe (QA) | [T-08](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/9) |
+| `01_estructura.sql` | SQL de las migraciones `0001` a `0004` obtenido con `sqlmigrate`. Referencia documental; no sustituye a `migrate`. | Fernando Gerson Luque Guevara (`luqueGG`) | [T-12 (#13)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/13) |
+| `02_datos_prueba.sql` | Carga idempotente de catálogos SUNAT, proveedores ficticios, obligaciones y referencias OC. | Flor de Liz Velazque Quispe (`Deliz23`) | [T-08 (#9)](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/9) |
 
-Los cambios de estructura se realizan en los modelos. `python manage.py makemigrations` genera las migraciones y `python manage.py migrate` las aplica y registra en la base de datos. Los modelos y las migraciones se versionan y revisan mediante pull request.
-
-`python manage.py sqlmigrate <app> <migracion>` muestra únicamente el SQL de la migración indicada. Su salida no es un esquema completo acumulado del proyecto y no se utiliza para crear o actualizar la base manualmente. La referencia SQL se actualiza desde las migraciones cuando corresponde.
-
-Los datos de prueba se cargan sobre una base de pruebas con las migraciones aplicadas. No incluyen credenciales ni datos personales reales.
-
-Los scripts se incorporan cuando existan. Ver la [guía de implementación](../docs/arquitectura/GUIA_IMPLEMENTACION.md).
+Ver el procedimiento de inicialización en la [guía de implementación](../docs/arquitectura/GUIA_IMPLEMENTACION.md#9-configuración-y-ejecución).
