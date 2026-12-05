@@ -61,4 +61,4 @@ Commit o cambio aplicado y resultado de la reejecución.
 
 | ID | Título | Severidad | Prioridad | Caso / Criterio | Estado | Archivo |
 |---|---|---|---|---|---|---|
-| — | *Sin defectos registrados hasta la fecha; el registro se completará durante la ejecución en T-20.* | — | — | — | — | — |
+| `DEF-01` | Búsqueda `q` por comprobante concatenado `serie-número` devuelve cero filas | Alta | P2 | `CP-10` / `CA-04` | Cerrado | [DEF-01.md](DEF-01.md) |
