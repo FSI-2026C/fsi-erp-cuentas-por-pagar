@@ -401,3 +401,91 @@ def test_cp17_contrato_http_del_flujo_frontend(live_server, payload):
     assert http(OBLIGACIONES + "?estado=ANULADA")[1]["results"] == [anulada]
 
 
+@pytest.fixture
+def factura_oc(payload, proveedor):
+    proveedor.prv_doc_num = "20900123451"
+    proveedor.save(update_fields=["prv_doc_num"])
+    return {**payload, "referencia_compra_oc": OC, "obl_imp": "500.00"}
+
+
+def acumulado_oc():
+    return RefCompra.objects.filter(ref_tip="OC", ref_ext=OC, obligacion__obl_est="REGISTRADA").aggregate(
+        total=Sum("obligacion__obl_imp", default=Decimal("0.00")),
+    )["total"]
+
+
+def test_cp18_facturacion_parcial_oc_de_mil(cliente, factura_oc):
+    orden = obtener_puerto_compras().consultar_orden(OC)
+    assert (orden.moneda, orden.importe_autorizado) == ("PEN", Decimal("1000.00"))
+    for numero in ("01", "02"):
+        creada = alta(cliente, factura_oc, obl_sol_cod=f"cp18-{numero}", obl_doc_num=numero)
+        assert (creada["referencia_compra_oc"], creada["obl_imp"]) == (OC, "500.00")
+    assert acumulado_oc() == Decimal("1000.00")
+    exceso = cliente.post(OBLIGACIONES, {
+        **factura_oc, "obl_sol_cod": "cp18-03", "obl_doc_num": "03", "obl_imp": "100.00",
+    }, format="json")
+    error_api(exceso, 409, "SALDO_OC_EXCEDIDO", "saldo_disponible")
+    assert exceso.data["errores"]["saldo_disponible"] == "0.00"
+    assert Obligacion.objects.count() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cp19_facturacion_concurrente_postgresql(factura_oc):
+    assert connection.vendor == "postgresql"
+    inicio = Barrier(2)
+
+    def facturar(numero):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid()")
+                pid, = cursor.fetchone()
+            inicio.wait(timeout=10)
+            respuesta = APIClient().post(OBLIGACIONES, {
+                **factura_oc, "obl_sol_cod": f"cp19-{numero}", "obl_doc_num": numero, "obl_imp": "600.00",
+            }, format="json")
+            return pid, respuesta
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as ejecutor:
+        tareas = [ejecutor.submit(facturar, numero) for numero in ("01", "02")]
+        resultados = [tarea.result(timeout=20) for tarea in tareas]
+    assert len({pid for pid, _ in resultados}) == 2
+    creada, rechazada = sorted((respuesta for _, respuesta in resultados), key=lambda respuesta: respuesta.status_code)
+    assert creada.status_code == 201, creada.data
+    error_api(rechazada, 409, "SALDO_OC_EXCEDIDO", "saldo_disponible")
+    assert rechazada.data["errores"]["saldo_disponible"] == "400.00"
+    assert (Obligacion.objects.count(), acumulado_oc()) == (1, Decimal("600.00"))
+
+
+def test_cp20_eventos_idempotentes_y_fallo_de_transporte(cliente, factura_oc, monkeypatch):
+    base = {"empresa": EMPRESA, "usuario": ACTOR, "oc_cod": "OC-QA-EVENTOS"}
+    registro = {
+        **base, "evento_id": "cp20-alta", "tipo_evento": "compra.registrada", "proveedor_doc_tip": "6",
+        "proveedor_doc_num": "20900123451", "moneda": "PEN", "importe_autorizado": "500.00",
+    }
+    anulacion = {**base, "evento_id": "cp20-anulacion", "tipo_evento": "compra.anulada"}
+    for evento in (registro, anulacion):
+        for estado, previo in ((201, False), (200, True)):
+            respuesta = cliente.post(EVENTOS, evento, format="json")
+            assert respuesta.status_code == estado, respuesta.data
+            assert respuesta.data == {"evento_id": evento["evento_id"], "procesado_previamente": previo}
+        if evento is registro:
+            alta(cliente, factura_oc, referencia_compra_oc=base["oc_cod"])
+
+    assert set(RegistroEventoIntegracion.objects.values_list("evento_id", "estado_orden")) == {
+        ("cp20-alta", "APROBADA"), ("cp20-anulacion", "ANULADA"),
+    }
+    error_api(cliente.post(OBLIGACIONES, {
+        **factura_oc, "referencia_compra_oc": base["oc_cod"], "obl_sol_cod": "cp20-otra", "obl_doc_num": "02",
+    }, format="json"), 409, "ORDEN_COMPRA_ANULADA")
+
+    def fallar_transporte(*args, **kwargs):
+        raise URLError("Sin conexión con Compras")
+
+    monkeypatch.setattr("urllib.request.urlopen", fallar_transporte)
+    puerto = ComprasHttpAdapter(base_url="http://127.0.0.1:9999", timeout=1, empresa=EMPRESA)
+    with pytest.raises(ErrorIntegracionExterna) as error:
+        puerto.obtener_eventos_pendientes()
+    assert (error.value.status_code, error.value.codigo) == (502, "INTEGRACION_NO_DISPONIBLE")
+    assert RegistroEventoIntegracion.objects.count() == 2
