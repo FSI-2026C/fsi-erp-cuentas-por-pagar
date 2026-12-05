@@ -314,3 +314,90 @@ def test_cp13_inmutabilidad_economica_y_anulada(cliente, payload):
     assert cliente.get(ruta).data == anulada.data
 
 
+def test_cp14_anulacion_logica_y_coherencia_en_bd(cliente, payload):
+    creada = alta(cliente, payload)
+    codigo = creada["obl_cod"]
+    ruta = detalle(codigo)
+    consulta = Obligacion.objects.filter(pk=codigo)
+    with connection.cursor() as cursor:
+        restricciones = connection.introspection.get_constraints(cursor, Obligacion._meta.db_table)
+    assert restricciones["ck_obligacion_estado_valido"]["check"]
+    rechazo_bd("ck_obligacion_anulacion_coherente", consulta.update, obl_est="PAGADA")
+    rechazo_bd("ck_obligacion_anulacion_coherente", consulta.update, obl_est="ANULADA")
+    rechazo_bd("ck_obligacion_anulacion_coherente", consulta.update, obl_anu_mot=MOTIVO)
+    error_api(cliente.delete(ruta), 405, "METODO_NO_PERMITIDO")
+    assert cliente.get(ruta).data == creada
+    respuesta = anular(cliente, codigo, motivo=MOTIVO, actor=ACTOR)
+    assert respuesta.status_code == 200, respuesta.data
+    assert (respuesta.data["obl_est"], respuesta.data["saldo"], respuesta.data["obl_anu_mot"]) == ("ANULADA", "0.00", MOTIVO)
+    assert respuesta.data["obl_anu_act"] == ACTOR
+    assert consulta.get().obl_anu_ins <= timezone.now()
+    assert cliente.get(ruta).data == respuesta.data
+
+
+def test_cp15_rechazos_de_anulacion(cliente, payload, crear_pago):
+    creada = alta(cliente, payload)
+    codigo = creada["obl_cod"]
+    for datos in ({}, {"motivo": "   "}, {"motivo": "breve"}):
+        error_api(anular(cliente, codigo, **datos), 400, "ERROR_VALIDACION", "motivo")
+    assert anular(cliente, codigo, motivo=MOTIVO).status_code == 200
+    error_api(anular(cliente, codigo, motivo=MOTIVO), 409, "ESTADO_INVALIDO")
+    pagada = alta(cliente, payload, obl_sol_cod="cp15-con-pago", obl_doc_num="000-002")
+    crear_pago(Obligacion.objects.get(pk=pagada["obl_cod"]), Decimal("1.50"))
+    error_api(anular(cliente, pagada["obl_cod"], motivo=MOTIVO), 409, "ESTADO_INVALIDO")
+    error_api(cliente.patch(detalle(pagada["obl_cod"]), {"obl_doc_num": "3"}, format="json"), 409, "ESTADO_INVALIDO")
+    datos = cliente.get(detalle(pagada["obl_cod"])).data
+    assert (datos["obl_est"], datos["saldo"], datos["obl_anu_ins"]) == ("REGISTRADA", "124.00", None)
+
+
+def test_cp16_gestion_proveedores_e_historial(cliente, payload, proveedor):
+    obligacion = alta(cliente, payload)
+    for tipo, numero, invalido, alterno in (("6", "20900123451", "1234", "20900234562"), ("1", "01234567", "0123456X", "01234568")):
+        datos = {"prv_doc_tip": tipo, "prv_doc_num": numero, "prv_nom": "Proveedor QA", "prv_est_reg": "A"}
+        error_api(cliente.post(PROVEEDORES, {**datos, "prv_doc_num": invalido}, format="json"),
+                  400, "ERROR_VALIDACION", "prv_doc_num")
+        primera = cliente.post(PROVEEDORES, datos, format="json")
+        assert primera.status_code == 201, primera.data
+        assert primera.data["prv_doc_num"] == numero
+        error_api(cliente.post(PROVEEDORES, datos, format="json"), 409, "PROVEEDOR_DUPLICADO")
+        segunda = cliente.post(PROVEEDORES, {**datos, "prv_doc_num": alterno}, format="json")
+        assert segunda.status_code == 201, segunda.data
+        ruta = f"{PROVEEDORES}{segunda.data['prv_cod']}/"
+        error_api(cliente.patch(ruta, {"prv_doc_num": invalido}, format="json"), 400, "ERROR_VALIDACION", "prv_doc_num")
+        error_api(cliente.patch(ruta, {"prv_doc_num": numero}, format="json"), 409, "PROVEEDOR_DUPLICADO")
+        rechazo_bd("uq_proveedor_identidad", Proveedor.objects.create, **datos, prv_cod="PRV-QA-DUPLICADO")
+
+    inactivo = cliente.patch(f"{PROVEEDORES}{proveedor.pk}/", {"prv_est_reg": "I"}, format="json")
+    assert inactivo.status_code == 200, inactivo.data
+    assert cliente.get(PROVEEDORES, {"estado": "A", "q": proveedor.prv_doc_num}).data == []
+    assert cliente.get(PROVEEDORES, {"estado": "I", "q": proveedor.prv_doc_num}).data == [inactivo.data]
+    historica = cliente.get(detalle(obligacion["obl_cod"]))
+    assert historica.status_code == 200, historica.data
+    assert historica.data == {**obligacion, "proveedor_detalle": inactivo.data}
+
+
+def test_cp17_contrato_http_del_flujo_frontend(live_server, payload):
+    def http(ruta, metodo="GET", datos=None):
+        solicitud = Request(
+            live_server.url + ruta, method=metodo,
+            data=None if datos is None else json.dumps(datos).encode("utf-8"),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+        )
+        with urlopen(solicitud, timeout=10) as respuesta:
+            return respuesta.status, json.load(respuesta)
+
+    assert http(OBLIGACIONES)[1]["results"] == []
+    assert any(tipo["doc_tip_cod"] == "01" for tipo in http("/api/catalogos/tipos-comprobante/")[1])
+    assert any(moneda["mon_cod"] == "PEN" for moneda in http("/api/catalogos/monedas/")[1])
+    assert [proveedor["prv_cod"] for proveedor in http(PROVEEDORES + "?estado=A")[1]] == [payload["proveedor"]]
+    estado, creada = http(OBLIGACIONES, "POST", payload)
+    assert estado == 201
+    ruta = detalle(creada["obl_cod"])
+    assert http(ruta) == (200, creada)
+    estado, editada = http(ruta, "PATCH", {"obl_con": "Cambio desde el flujo CP-17"})
+    assert (estado, editada["obl_con"]) == (200, "Cambio desde el flujo CP-17")
+    estado, anulada = http(f"{ruta}anular/", "POST", {"motivo": MOTIVO})
+    assert (estado, anulada["obl_est"], anulada["saldo"]) == (200, "ANULADA", "0.00")
+    assert http(OBLIGACIONES + "?estado=ANULADA")[1]["results"] == [anulada]
+
+
