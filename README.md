@@ -1,29 +1,30 @@
 # ERP FSI — Cuentas por Pagar
+
 Proyecto académico de la Escuela Profesional de Ingeniería de Sistemas de la Universidad Nacional de San Agustín de Arequipa, desarrollado para el curso de Fundamentos de Sistemas de Información.
 
-Este repositorio reúne el trabajo del módulo de Cuentas por Pagar, perteneciente a la Tribu de Egresos. Su código se integrará posteriormente al repositorio común del ERP, según la coordinación entre equipos.
+Este repositorio reúne el trabajo del módulo de Cuentas por Pagar, perteneciente a la Tribu de Egresos. Su código queda preparado localmente para integrarse al repositorio común del ERP conforme a los contratos bilaterales entre equipos.
 
 ## Objetivo
 
-El objetivo del módulo de Cuentas por Pagar es gestionar y controlar las deudas que la empresa mantiene con sus proveedores, desde que se registra el comprobante de compra hasta que se realiza el pago. Para ello, el módulo debe identificar correctamente al proveedor, el tipo de comprobante, la moneda, el banco, el medio de pago y la clasificación de la operación, además de relacionar la deuda con las cuentas contables correspondientes.
+El objetivo del módulo de Cuentas por Pagar es gestionar y controlar las deudas que la empresa mantiene con sus proveedores, desde que se registra el comprobante de compra hasta que se realiza el pago. Para ello, el módulo identifica correctamente al proveedor, el tipo de comprobante, la moneda, el banco, el medio de pago y la clasificación de la operación, y prepara las proyecciones necesarias hacia otros módulos del ERP.
 
-## Primer incremento
+## Primer incremento (HU-01 · v0.2.0)
 
-El primer CRUD permite registrar, consultar, modificar y anular obligaciones con proveedores. Rafael define los campos, reglas y restricciones en T-02. El registro de pagos se abordará en un incremento posterior.
+El primer CRUD permite registrar, consultar, modificar de forma controlada y anular lógicamente obligaciones con proveedores, además de administrar los datos referenciales locales y validar facturación parcial simulada contra órdenes de compra. El registro y aplicación de pagos, los reversos y los asientos contables pertenecen a incrementos posteriores.
 
-- [HU-01 y sus tareas](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/1).
-- [Tablero: Cuentas por Pagar — Primer CRUD](https://github.com/users/LeonHatches/projects/1).
-- [Planificación, responsables y diagrama del flujo](docs/planificacion/primer-crud.md).
-- [Guía de colaboración](CONTRIBUTING.md).
+- [HU-01 y sus tareas](https://github.com/FSI-2026C/fsi-erp-cuentas-por-pagar/issues/1)
+- [Tablero: Cuentas por Pagar — Primer CRUD](https://github.com/users/LeonHatches/projects/1)
+- [Planificación y diagrama de flujo](docs/planificacion/primer-crud.md)
+- [Guía de arquitectura](docs/arquitectura/ARQUITECTURA.md) y [guía de implementación](docs/arquitectura/GUIA_IMPLEMENTACION.md)
+- [Documentación consolidada de entrega por especialidad](docs/desarrollo/gestion.md)
+- [Guía de colaboración](CONTRIBUTING.md)
 
-Las instrucciones de configuración y ejecución del programa se documentarán en la guía de implementación.
+## Tecnologías implementadas
 
-## Tecnologías acordadas
-
-- **Backend:** Python y Django REST Framework (DRF).
-- **Frontend:** React, Vite y TypeScript.
-- **Base de datos:** PostgreSQL.
-- **Estilos:** Tailwind CSS.
+- **Backend:** Python 3.12, Django 6.1, Django REST Framework 3.18 y OpenAPI / Swagger mediante `drf-spectacular`.
+- **Frontend:** React 18, Vite 6, TypeScript estricto y Tailwind CSS 4.
+- **Base de datos:** PostgreSQL (`NUMERIC(14,2)`, restricciones `PK`, `FK`, `UNIQUE` parcial y `CHECK`).
+- **Pruebas y automatización:** `pytest`, `pytest-django`, `vitest` y GitHub Actions.
 
 ## Organización del repositorio
 
@@ -32,43 +33,52 @@ README.md
 CONTRIBUTING.md
 .github/
   ISSUE_TEMPLATE/
-    historia_usuario.md
-    tarea.md
-    error.md
   pull_request_template.md
+  workflows/ci.yml
+backend/
+  config/
+  cuentas_por_pagar/        modelos, migraciones, servicios, serializers, vistas, integraciones y pruebas
+  openapi.yaml
+  requirements.txt
+  .env.example
+frontend/
+  src/                      tipos, api, hooks, componentes, páginas y pruebas Vitest
+  package.json
+  .env.example
+database/
+  01_estructura.sql         referencia SQL generada con sqlmigrate
+  02_datos_prueba.sql       datos reproducibles de prueba
+pruebas/
+  README.md
+scripts/
+  verificar_entorno.ps1
 docs/
+  arquitectura/
+  bocetos/
+  desarrollo/               seguimiento consolidado por rol (arquitectura, backend, frontend, patrones, devops, producto, calidad, gestion)
+  diccionario/
+  patrones/
   planificacion/
-    primer-crud.md
+  referencias/
 ```
 
-Daniel define la estructura técnica del programa en [T-03](https://github.com/LeonHatches/fsi-erp-cuentas-por-pagar/issues/4). Los documentos de seguimiento y entrega se incorporan conforme haya acuerdos y resultados que registrar.
+## Ejecución rápida local
+
+Las instrucciones completas se encuentran en la [guía de implementación](docs/arquitectura/GUIA_IMPLEMENTACION.md#9-configuración-y-ejecución). Para validar todo el entorno en Windows PowerShell tras configurar `backend/.env` y la base `cxp_erp_fsi`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\verificar_entorno.ps1
+```
 
 ## Equipo
 
 | Integrante | Responsabilidad |
 |---|---|
-| CAMARGO HILACHOQUE, ROMINA GIULIANA | Analista de Odoo, investigadora tecnológica y DevOps; preparación de entornos de desarrollo y pruebas, automatización de la ejecución y el despliegue. |
-| GUILLEN VALCARCEL, DANIEL JOSUE | Arquitecto de software; estructura técnica, comunicación entre componentes, integración y guía de implementación con las tecnologías acordadas. |
-| HATCHES CURO, JOSÉ LEÓN ENRIQUE | Scrum Master, repositorio y seguimiento del trabajo. |
-| LUQUE GUEVARA, FERNANDO GERSON | Backend, diccionario de datos y diagrama ER; implementación de modelos, migraciones, validaciones y servicios mediante APIs. |
-| MENGOA VALERIANO, BRIGITTE NOELIA | Investigación y apoyo con IA y patrones de diseño; análisis de alternativas y documentación de patrones con ejemplos para orientar su aplicación en el código. |
-| MOROCCO SAICO, JOSÉ MANUEL | Frontend y bocetos. |
-| SOLSOL CHOQUE, FERNANDO RAFAEL | Product Owner, historias de usuario, criterios de aceptación y aceptación funcional. |
-| VELAZQUE QUISPE, FLOR DE LIZ | QA, pruebas y verificación de correcciones. |
-
-## Historias de usuario y tareas
-
-El primer incremento se organiza mediante **HU-01: gestionar las obligaciones de Cuentas por Pagar**, desglosada en **T-01 a T-26**. La historia enlaza todas las tareas; sus títulos indican el rol y sus descripciones identifican al responsable y el entregable.
-
-El Project mantiene los estados: **Pendiente, En proceso, Bloqueado, En revisión y Terminado**. La tabla de planificación describe el trabajo y sus dependencias; no duplica los estados del tablero.
-
-## Cómo participar
-
-1. Revisar el issue asignado y sus dependencias.
-2. Crear la rama de la tarea desde `main` actualizado.
-3. Realizar cambios y commits concretos con la cuenta del integrante.
-4. Abrir un pull request, enlazar el issue y registrar las comprobaciones.
-5. Solicitar revisión y atender observaciones.
-6. Integrar la entrega revisada y actualizar el tablero.
-
-La [guía de colaboración](CONTRIBUTING.md) incluye ejemplos de ramas, commits y avisos de revisión. La HU se cierra después de las pruebas y la aceptación funcional del Product Owner.
+| CAMARGO HILACHOQUE, ROMINA GIULIANA | Analista de Odoo, investigadora tecnológica y DevOps (`romich1307`). |
+| GUILLEN VALCARCEL, DANIEL JOSUE | Arquitecto de software (`DanielJosueGuillenValcarcel`). |
+| HATCHES CURO, JOSÉ LEÓN ENRIQUE | Scrum Master (`LeonHatches`). |
+| LUQUE GUEVARA, FERNANDO GERSON | Backend y diccionario de datos (`luqueGG`). |
+| MENGOA VALERIANO, BRIGITTE NOELIA | Patrones de diseño e investigación (`NoeliaMengoa`). |
+| MOROCCO SAICO, JOSÉ MANUEL | Frontend y bocetos (`JoseMorocco`). |
+| SOLSOL CHOQUE, FERNANDO RAFAEL | Product Owner (`Fernando-Solsol`). |
+| VELAZQUE QUISPE, FLOR DE LIZ | QA / Tester (`Deliz23`). |
