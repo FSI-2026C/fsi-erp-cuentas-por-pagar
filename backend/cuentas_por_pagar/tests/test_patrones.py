@@ -1,3 +1,4 @@
+from dataclasses import FrozenInstanceError
 from datetime import timedelta
 from decimal import Decimal
 
@@ -16,9 +17,19 @@ from cuentas_por_pagar.exceptions import (
 from cuentas_por_pagar.integraciones.adaptadores.compras_http import ComprasHttpAdapter
 from cuentas_por_pagar.integraciones.adaptadores.compras_simulado import ComprasSimuladoAdapter
 from cuentas_por_pagar.integraciones.configuracion import obtener_puerto_compras
-from cuentas_por_pagar.integraciones.contratos import OrdenCompraExternaDTO
+from cuentas_por_pagar.integraciones.contratos import (
+    EventoCompraDTO,
+    OrdenCompraExternaDTO,
+    ProyeccionActivoFijoDTO,
+    ProyeccionContableDTO,
+)
 from cuentas_por_pagar.integraciones.puertos import PuertoCompras
 from cuentas_por_pagar.integraciones.servicios_integracion import validar_facturacion_contra_oc
+from cuentas_por_pagar.integraciones.traductores import (
+    proyectar_para_control_activos,
+    proyectar_para_motor_contable,
+    traducir_evento_compra,
+)
 from cuentas_por_pagar.models import (
     EstadoObligacion,
     HuellaAltaObligacion,
@@ -455,3 +466,107 @@ def test_puerto_compras_admite_adaptador_sustituto_en_validacion(datos_obligacio
             puerto_compras=adaptador,
         )
     assert error.value.codigo == "SALDO_OC_EXCEDIDO"
+
+
+# ---------------------------------------------------------------------------
+# Traductor anti-corrupción de eventos y proyecciones inmutables (T-18)
+# ---------------------------------------------------------------------------
+
+def test_traductor_anticorrupcion_normaliza_evento_registrado_y_aisla_payload():
+    payload = {
+        "evento_id": "  ev-reg-10  ",
+        "tipo_evento": "compra.registrada",
+        "empresa": " FSI-UNSA-01 ",
+        "usuario": " comprador.erp ",
+        "oc_cod": " OC-2026-10 ",
+        "proveedor_doc_tip": " 6 ",
+        "proveedor_doc_num": " 20123456789 ",
+        "moneda": "PEN",
+        "importe_autorizado": "250.50",
+        "extra": {"detalle": "original"},
+    }
+
+    dto = traducir_evento_compra(payload)
+    assert isinstance(dto, EventoCompraDTO)
+    assert dto.evento_id == "ev-reg-10"
+    assert dto.oc_cod == "OC-2026-10"
+    assert dto.importe_autorizado == Decimal("250.50")
+
+    payload["extra"]["detalle"] = "mutado"
+    assert dto.payload_crudo["extra"]["detalle"] == "original"
+    with pytest.raises(FrozenInstanceError):
+        dto.oc_cod = "OTRA-OC"
+
+
+def test_traductor_anticorrupcion_acepta_compra_anulada_y_rechaza_payload_invalido():
+    anulada = traducir_evento_compra({
+        "evento_id": "ev-anu-1",
+        "tipo_evento": "compra.anulada",
+        "empresa": "FSI-UNSA-01",
+        "usuario": "comprador.erp",
+        "oc_cod": "OC-2026-10",
+        "proveedor_doc_tip": None,
+        "proveedor_doc_num": None,
+        "moneda": None,
+        "importe_autorizado": None,
+    })
+    assert anulada.tipo_evento == "compra.anulada"
+    assert anulada.importe_autorizado is None
+
+    for invalido in (
+        ["no-es-dict"],
+        {"tipo_evento": "compra.otro"},
+        {
+            "evento_id": "ev-bad", "tipo_evento": "compra.registrada", "empresa": "E",
+            "usuario": "U", "oc_cod": "OC", "proveedor_doc_tip": "6",
+            "proveedor_doc_num": "20123456789", "moneda": "PEN", "importe_autorizado": 250.5,
+        },
+        {
+            "evento_id": "ev-bad", "tipo_evento": "compra.registrada", "empresa": "E",
+            "usuario": "U", "oc_cod": "OC", "proveedor_doc_tip": "6",
+            "proveedor_doc_num": "20123456789", "moneda": "EUR", "importe_autorizado": "10.00",
+        },
+    ):
+        with pytest.raises(ValidationError):
+            traducir_evento_compra(invalido)
+
+
+def test_proyecciones_externas_generan_dtos_inmutables_desacoplados_del_modelo(datos_obligacion):
+    obligacion, _ = registrar_obligacion(
+        datos={
+            **datos_obligacion,
+            "referencias_compra": [
+                {"ref_tip": "RECEPCION", "ref_ext": "REC-77"},
+                {"ref_tip": "OC", "ref_ext": "OC-EXT-77"},
+            ],
+        },
+        actor="patrones.test",
+    )
+
+    activo = proyectar_para_control_activos(obligacion)
+    contable = proyectar_para_motor_contable(obligacion)
+
+    assert activo == ProyeccionActivoFijoDTO(
+        obl_cod=obligacion.pk,
+        proveedor_cod=obligacion.proveedor_id,
+        moneda=obligacion.moneda_id,
+        importe=Decimal("125.50"),
+        estado=EstadoObligacion.REGISTRADA,
+        referencias_compra=(("OC", "OC-EXT-77"), ("RECEPCION", "REC-77")),
+    )
+    assert contable == ProyeccionContableDTO(
+        obl_cod=obligacion.pk,
+        proveedor_cod=obligacion.proveedor_id,
+        tipo_comprobante=obligacion.tipo_comprobante_id,
+        serie="F001",
+        numero="000-001",
+        fecha_emision=obligacion.obl_fec_emi,
+        fecha_vencimiento=obligacion.obl_fec_ven,
+        moneda="PEN",
+        importe=Decimal("125.50"),
+        concepto="Insumos de oficina",
+        estado=EstadoObligacion.REGISTRADA,
+    )
+    for proyeccion in (activo, contable):
+        with pytest.raises(FrozenInstanceError):
+            proyeccion.estado = EstadoObligacion.ANULADA
