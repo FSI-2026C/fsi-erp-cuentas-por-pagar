@@ -8,7 +8,17 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
 
 from cuentas_por_pagar import services
-from cuentas_por_pagar.exceptions import ConflictoIdempotencia
+from cuentas_por_pagar.exceptions import (
+    ConflictoIdempotencia,
+    ConflictoNegocio,
+    ErrorIntegracionExterna,
+)
+from cuentas_por_pagar.integraciones.adaptadores.compras_http import ComprasHttpAdapter
+from cuentas_por_pagar.integraciones.adaptadores.compras_simulado import ComprasSimuladoAdapter
+from cuentas_por_pagar.integraciones.configuracion import obtener_puerto_compras
+from cuentas_por_pagar.integraciones.contratos import OrdenCompraExternaDTO
+from cuentas_por_pagar.integraciones.puertos import PuertoCompras
+from cuentas_por_pagar.integraciones.servicios_integracion import validar_facturacion_contra_oc
 from cuentas_por_pagar.models import (
     EstadoObligacion,
     HuellaAltaObligacion,
@@ -365,3 +375,83 @@ def test_p05_delete_responde_405_y_anular_conserva_registro_en_bd(datos_obligaci
     assert anulada.status_code == 200, anulada.data
     assert anulada.data["obl_est"] == EstadoObligacion.ANULADA
     assert Obligacion.objects.filter(pk=obl_cod).exists()
+
+
+# ---------------------------------------------------------------------------
+# Puerto-Adaptador: sustitución de adaptadores de Compras (T-18)
+# ---------------------------------------------------------------------------
+
+def test_puerto_compras_adaptadores_exponen_contrato_comun():
+    metodos_puerto = ("consultar_orden", "obtener_eventos_pendientes", "confirmar_evento")
+    for metodo in metodos_puerto:
+        assert hasattr(PuertoCompras, metodo)
+
+    simulado = ComprasSimuladoAdapter()
+    http = ComprasHttpAdapter(base_url="http://127.0.0.1:9000", timeout=2.0, empresa="FSI-UNSA-01")
+    for adaptador in (simulado, http):
+        for metodo in metodos_puerto:
+            assert callable(getattr(adaptador, metodo, None))
+
+
+def test_puerto_compras_obtener_puerto_segun_configuracion(settings):
+    settings.INTEGRACION_COMPRAS_MODO = "SIMULADO"
+    assert isinstance(obtener_puerto_compras(), ComprasSimuladoAdapter)
+
+    settings.INTEGRACION_COMPRAS_MODO = "HTTP"
+    settings.COMPRAS_BASE_URL = "http://127.0.0.1:9100/"
+    settings.COMPRAS_TIMEOUT_SEG = 3.5
+    settings.ERP_CODIGO_EMPRESA = "FSI-PRUEBAS"
+    adaptador_http = obtener_puerto_compras()
+    assert isinstance(adaptador_http, ComprasHttpAdapter)
+    assert adaptador_http.base_url == "http://127.0.0.1:9100"
+    assert adaptador_http.timeout == 3.5
+    assert adaptador_http.empresa == "FSI-PRUEBAS"
+
+    settings.INTEGRACION_COMPRAS_MODO = "DESCONOCIDO"
+    with pytest.raises(ErrorIntegracionExterna):
+        obtener_puerto_compras()
+
+
+def test_puerto_compras_admite_adaptador_sustituto_en_validacion(datos_obligacion):
+    class AdaptadorComprasEnMemoria:
+        def __init__(self, orden):
+            self._orden = orden
+
+        def consultar_orden(self, oc_cod):
+            return self._orden if oc_cod == self._orden.oc_cod else None
+
+        def obtener_eventos_pendientes(self):
+            return []
+
+        def confirmar_evento(self, evento_id):
+            return None
+
+    orden_falsa = OrdenCompraExternaDTO(
+        oc_cod="OC-SUSTITUTA-01",
+        proveedor_doc_tip=datos_obligacion["proveedor"].prv_doc_tip,
+        proveedor_doc_num=datos_obligacion["proveedor"].prv_doc_num,
+        moneda="PEN",
+        importe_autorizado=Decimal("100.00"),
+        estado_orden="APROBADA",
+        condicion_pago_dias=30,
+        origen="SUSTITUTO",
+    )
+    adaptador = AdaptadorComprasEnMemoria(orden_falsa)
+
+    validar_facturacion_contra_oc(
+        oc_cod="OC-SUSTITUTA-01",
+        proveedor=datos_obligacion["proveedor"],
+        moneda=datos_obligacion["moneda"],
+        importe_nuevo=Decimal("100.00"),
+        puerto_compras=adaptador,
+    )
+
+    with pytest.raises(ConflictoNegocio) as error:
+        validar_facturacion_contra_oc(
+            oc_cod="OC-SUSTITUTA-01",
+            proveedor=datos_obligacion["proveedor"],
+            moneda=datos_obligacion["moneda"],
+            importe_nuevo=Decimal("100.01"),
+            puerto_compras=adaptador,
+        )
+    assert error.value.codigo == "SALDO_OC_EXCEDIDO"
