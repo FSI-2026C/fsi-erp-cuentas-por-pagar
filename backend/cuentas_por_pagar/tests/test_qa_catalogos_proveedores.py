@@ -1,9 +1,10 @@
 import pytest
 from rest_framework.test import APIClient
 
-from cuentas_por_pagar.models import Banco, MedioPago, Moneda, TipoComprobante
+from cuentas_por_pagar.models import Banco, MedioPago, Moneda, Proveedor, TipoComprobante
 
 pytestmark = pytest.mark.django_db
+PROVEEDORES = "/api/proveedores/"
 
 CATALOGOS = [
     (
@@ -97,3 +98,100 @@ def test_catalogos_solo_lectura_y_parametro_invalido(cliente, nombre):
 @pytest.mark.parametrize("ruta", ["/api/catalogos/inexistente/", "/api/catalogos/monedas/PEN/"])
 def test_catalogo_inexistente_devuelve_no_encontrado(cliente, ruta):
     comprobar_error(cliente.get(ruta), 404, "NO_ENCONTRADO")
+
+
+def test_proveedores_filtros_por_codigo_estado_y_combinaciones(cliente):
+    activo = Proveedor.objects.create(
+        prv_cod="PRV-QA-10", prv_doc_tip="6", prv_doc_num="20900111222",
+        prv_nom="Almacenes Arequipa S.A.C.", prv_est_reg="A",
+    )
+    inactivo = Proveedor.objects.create(
+        prv_cod="PRV-QA-02", prv_doc_tip="1", prv_doc_num="00456789",
+        prv_nom="Consultora Sur", prv_est_reg="I",
+    )
+    reservado = Proveedor.objects.create(
+        prv_cod="PRV-QA-05", prv_doc_tip="4", prv_doc_num="CE-998877",
+        prv_nom="Proveedor Reservado", prv_est_reg="*",
+    )
+
+    sin_filtro = cliente.get(PROVEEDORES, {"q": "   "})
+    assert sin_filtro.status_code == 200
+    assert [item["prv_cod"] for item in sin_filtro.data] == ["PRV-QA-02", "PRV-QA-05", "PRV-QA-10"]
+
+    por_codigo = cliente.get(PROVEEDORES, {"q": "prv-qa-10"})
+    assert por_codigo.status_code == 200
+    assert [item["prv_cod"] for item in por_codigo.data] == [activo.pk]
+
+    solo_reservados = cliente.get(PROVEEDORES, {"estado": "*"})
+    assert solo_reservados.status_code == 200
+    assert [item["prv_cod"] for item in solo_reservados.data] == [reservado.pk]
+
+    cruce_vacio = cliente.get(PROVEEDORES, {"q": inactivo.prv_nom, "estado": "A"})
+    assert cruce_vacio.status_code == 200 and cruce_vacio.data == []
+
+    comprobar_error(cliente.get(PROVEEDORES, {"estado": "Z"}), 400, "ERROR_VALIDACION", "estado")
+
+
+def test_proveedores_transiciones_de_estado_inmutabilidad_de_codigo_y_no_encontrado(cliente):
+    creado = cliente.post(PROVEEDORES, {
+        "prv_cod": "PRV-QA-99", "prv_doc_tip": "6", "prv_doc_num": "00123456789",
+        "prv_nom": "Logística del Sur", "prv_est_reg": "I",
+    }, format="json")
+    assert creado.status_code == 201, creado.data
+    assert creado.data["prv_cod"] == "PRV-QA-99"
+    assert creado.data["prv_doc_num"] == "00123456789"
+
+    url = f"{PROVEEDORES}PRV-QA-99/"
+    reactivado = cliente.patch(url, {"prv_est_reg": "A"}, format="json")
+    assert reactivado.status_code == 200, reactivado.data
+    assert reactivado.data["prv_est_reg"] == "A"
+    assert reactivado.data["prv_nom"] == "Logística del Sur"
+
+    reservado = cliente.patch(url, {"prv_est_reg": "*"}, format="json")
+    assert reservado.status_code == 200 and reservado.data["prv_est_reg"] == "*"
+    reactivado_otra_vez = cliente.patch(url, {"prv_cod": "PRV-QA-99", "prv_est_reg": "A"}, format="json")
+    assert reactivado_otra_vez.status_code == 200 and reactivado_otra_vez.data["prv_est_reg"] == "A"
+
+    comprobar_error(cliente.patch(url, {"prv_cod": "PRV-OTRO"}, format="json"), 400, "ERROR_VALIDACION", "prv_cod")
+    comprobar_error(cliente.get(f"{PROVEEDORES}PRV-NO-EXISTE/"), 404, "NO_ENCONTRADO")
+    comprobar_error(
+        cliente.patch(f"{PROVEEDORES}PRV-NO-EXISTE/", {"prv_est_reg": "I"}, format="json"),
+        404, "NO_ENCONTRADO",
+    )
+
+
+@pytest.mark.parametrize(
+    ("tipo", "numero"),
+    [
+        ("6", "201234567890"),
+        ("6", "20123 45678"),
+        ("6", "2012345678²"),
+        ("1", "012345678"),
+        ("1", "0123 567"),
+        ("1", "0123456²"),
+    ],
+)
+def test_proveedores_rechazan_variantes_invalidas_de_ruc_y_dni(cliente, tipo, numero):
+    comprobar_error(cliente.post(PROVEEDORES, {
+        "prv_doc_tip": tipo, "prv_doc_num": numero, "prv_nom": "Proveedor QA", "prv_est_reg": "A",
+    }, format="json"), 400, "ERROR_VALIDACION", "prv_doc_num")
+
+
+def test_proveedores_aceptan_ceros_iniciales_otros_tipos_y_rechazan_codigo_repetido(cliente):
+    dni_ceros = cliente.post(PROVEEDORES, {
+        "prv_cod": "PRV-DOC-01", "prv_doc_tip": "1", "prv_doc_num": "00000001",
+        "prv_nom": "Persona Con Ceros", "prv_est_reg": "A",
+    }, format="json")
+    assert dni_ceros.status_code == 201 and dni_ceros.data["prv_doc_num"] == "00000001"
+
+    extranjero_mismo_numero = cliente.post(PROVEEDORES, {
+        "prv_doc_tip": "4", "prv_doc_num": "00000001",
+        "prv_nom": "Carnet Extranjería", "prv_est_reg": "A",
+    }, format="json")
+    assert extranjero_mismo_numero.status_code == 201
+    assert extranjero_mismo_numero.data["prv_cod"] == "PRV-0001"
+
+    comprobar_error(cliente.post(PROVEEDORES, {
+        "prv_cod": "PRV-DOC-01", "prv_doc_tip": "6", "prv_doc_num": "20900999888",
+        "prv_nom": "Código Repetido", "prv_est_reg": "A",
+    }, format="json"), 409, "CONFLICTO_NEGOCIO", "prv_cod")
