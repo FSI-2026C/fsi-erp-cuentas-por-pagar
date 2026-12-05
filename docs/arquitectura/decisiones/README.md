@@ -39,3 +39,12 @@ Cada registro sigue esta estructura:
 | [ADR-010](ADR-010-bloqueo-consultivo-orden-compra.md) | Bloqueo consultivo por orden de compra | Aceptada — implementada en el módulo (reglas definitivas sujetas a contrato) | 2026-12-04 |
 | [ADR-011](ADR-011-recepcion-idempotente-eventos-compras.md) | Recepción idempotente de eventos de Compras | Propuesta — pendiente de contrato bilateral | 2026-12-04 |
 | [ADR-012](ADR-012-frontend-spa-enrutamiento-fragmento.md) | Frontend SPA con enrutamiento por fragmento | Aceptada — implementada en el módulo | 2026-12-04 |
+
+## Diagramas relacionados
+
+- [Modelo entidad-relación](../diagramas/modelo-datos.md)
+- [Diagrama de contexto C4](../diagramas/c4-contexto.md)
+- [Diagrama de contenedores C4](../diagramas/c4-contenedores.md)
+- [Diagrama de componentes del backend](../diagramas/c4-componentes-backend.md)
+- [Diagramas de secuencia](../diagramas/secuencias.md)
+- [Límites y responsabilidades del módulo](../limites-modulo.md)
