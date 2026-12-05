@@ -189,3 +189,26 @@ Al presionar **Registrar proveedor** (o **Editar** en una fila) se despliega el 
 | **Estado** | **Activo** (`A`) o **Inactivo** (`I`). |
 
 La acción rápida **Inactivar** / **Activar** cambia el estado de habilitación del proveedor. Conforme a la regla `RE_PrvEst`, inactivar un proveedor impide seleccionarlo en nuevas obligaciones, pero **no invalida ni oculta sus obligaciones históricas**.
+
+---
+
+## 8. Mensajes de error frecuentes y resolución
+
+Todas las respuestas de error del backend utilizan la estructura JSON `{"codigo": "...", "mensaje": "...", "errores": {...}}`, que la interfaz presenta en el banner superior o debajo del campo afectado.
+
+| Código (`codigo`) | HTTP | Causa habitual | Qué hacer |
+|---|---:|---|---|
+| `ERROR_VALIDACION` | `400` | Datos de entrada inválidos: importe `<= 0` o con más de 2 decimales, vencimiento anterior a emisión, serie omitida en tipo que la exige, proveedor/tipo/moneda inactivos, motivo de anulación `< 10` caracteres, RUC/DNI con longitud incorrecta o intento de editar campo económico (`RE_OblInmut`). | Revisar los mensajes marcados debajo de cada campo y corregir el valor antes de reenviar. |
+| `COMPROBANTE_DUPLICADO` | `409` | Ya existe una obligación en estado `REGISTRADA` para el mismo `(proveedor, tipo_comprobante, serie_normalizada, numero_normalizado)`. | Buscar la obligación existente en el listado. Si el comprobante previo tuvo un error económico, anularlo lógicamente antes de registrar el correcto. |
+| `CONFLICTO_IDEMPOTENCIA` | `409` | El token `obl_sol_cod` (o cabecera `Idempotency-Key`) ya fue usado para registrar otra obligación con datos distintos. | Abrir un formulario nuevo desde **Registrar obligación** para generar un nuevo token si se trata de una obligación distinta. |
+| `ESTADO_INVALIDO` | `409` | Intento de editar o volver a anular una obligación `ANULADA`, o intento de anular o modificar el comprobante de una obligación con pagos vigentes. | Verificar el estado en la vista de detalle. Las obligaciones `ANULADA` son de solo lectura; las que tienen pagos vigentes requieren reverso previo (incremento futuro). |
+| `PROVEEDOR_DUPLICADO` | `409` | Ya existe un proveedor registrado con el mismo par `(prv_doc_tip, prv_doc_num)`. | Buscar el proveedor existente en `#/proveedores` por su RUC o DNI en lugar de crear uno nuevo. |
+| `ORDEN_COMPRA_ANULADA` | `409` | La referencia `OC` indicada corresponde a una orden de compra anulada en Compras. | Verificar el código de orden de compra o coordinar con el área de Compras antes de registrar la obligación. |
+| `MONEDA_OC_NO_COINCIDE` | `409` | La moneda de la obligación difiere de la moneda autorizada en la orden de compra referenciada. | Corregir la moneda de la obligación o revisar la orden de compra asociada. |
+| `PROVEEDOR_OC_NO_COINCIDE` | `409` | El documento de identidad del proveedor seleccionado no coincide con el proveedor de la orden de compra referenciada. | Seleccionar el proveedor correcto o validar el código de `OC` ingresado. |
+| `SALDO_OC_EXCEDIDO` | `409` | El importe ingresado supera el saldo disponible por facturar de la orden de compra (`errores.saldo_disponible`). | Ajustar el importe al saldo disponible informado o verificar obligaciones previas asociadas a esa `OC`. |
+| `NO_ENCONTRADO` | `404` | El código de obligación o proveedor indicado en la ruta no existe. | Regresar al listado mediante **← Volver al listado** y verificar el código. |
+| `METODO_NO_PERMITIDO` | `405` | Intento de usar `DELETE` sobre el recurso de obligaciones (la eliminación física está deshabilitada). | Utilizar la acción **Anular** desde la interfaz o `POST /api/obligaciones/{obl_cod}/anular/`. |
+| `INTEGRACION_NO_DISPONIBLE` | `502` | El adaptador de integración con Compras falló al comunicarse o devolvió un formato inválido. | Reintentar la operación y verificar el estado del servicio de Compras o la configuración `INTEGRACION_COMPRAS_MODO`. |
+| `BASE_DATOS_NO_DISPONIBLE` | `503` | El backend no logra ejecutar la verificación contra PostgreSQL. | Comprobar que PostgreSQL esté activo y que las credenciales en `backend/.env` sean válidas. |
+| `ERROR_RED` *(cliente)* | `0` | *«No se pudo conectar con el servidor.»* El navegador no alcanza la URL configurada en `VITE_API_URL`. | Verificar que el servidor Django esté ejecutándose en el puerto esperado (`8000`) y pulsar **Reintentar**. |
