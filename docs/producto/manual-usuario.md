@@ -41,3 +41,46 @@ Si se introduce una ruta no reconocida en la barra de direcciones, el sistema mu
 
 > [!NOTE]
 > Para verificar estados especiales en el listado durante revisiones visuales, la ruta `#/obligaciones` admite el parámetro de diagnóstico `?estado=vacio`, `?estado=carga` o `?estado=error` (el botón **Reintentar** restablece la consulta real al servidor).
+
+---
+
+## 3. Consulta y filtrado del listado de obligaciones
+
+Al ingresar a **Obligaciones** (`#/obligaciones`), la cabecera muestra el título **Listado de obligaciones** y el botón primario **Registrar obligación**.
+
+### 3.1 Filtros disponibles
+
+En la barra principal se ubican los controles inmediatos:
+
+- **Buscar obligación:** campo de búsqueda textual (*«Proveedor, RUC o serie y número»*) insensible a mayúsculas. Busca coincidencias por código de obligación (`obl_cod`), serie, número, comprobante completo (`serie-número`), concepto, nombre o número de documento del proveedor y referencia de compra.
+- **Estado:** selector rápido que combina el estado persistido y la condición de vencimiento:
+  - *Todos los estados*
+  - *Registradas vigentes* (`REGISTRADA` con condición `VIGENTE`)
+  - *Vencidas* (`REGISTRADA` con condición `VENCIDA`)
+  - *Anuladas* (`ANULADA`)
+- **Limpiar filtros:** restablece todos los criterios de búsqueda y vuelve a la página `1`.
+
+Al expandir **Filtros adicionales** se habilitan:
+
+- **Moneda:** *Todas* o las monedas activas del catálogo (`PEN`, `USD`).
+- **Tipo de comprobante:** *Todos* o cualquier tipo activo (`Factura`, `Recibo por honorarios`, `Boleta de venta`, `Nota de débito`, `Recibo por servicios públicos`).
+- **Estado de pago:** *Todos*, *Pendiente*, *Parcial*, *Pagada* o *No aplica*.
+- **Rangos de fechas:** *Emisión desde*, *Emisión hasta*, *Vencimiento desde* y *Vencimiento hasta*.
+
+### 3.2 Columnas de la tabla y paginación
+
+La tabla de obligaciones presenta desplazamiento horizontal en pantallas estrechas y muestra las siguientes columnas:
+
+| Columna | Contenido mostrado |
+|---|---|
+| **Comprobante** | `serie-número` (o solo `número` si no tiene serie) y debajo la descripción del tipo de comprobante. |
+| **Proveedor** | Nombre o razón social y debajo tipo y número de documento (`RUC` o `DNI`). |
+| **Emisión** | Fecha de emisión en formato `DD/MM/AAAA`. |
+| **Vencimiento** | Fecha de vencimiento en formato `DD/MM/AAAA`. |
+| **Moneda** | Código de moneda (`PEN` o `USD`). |
+| **Importe** | Importe alineado a la derecha con símbolo (`S/` o `$`), separador de miles y dos decimales exactos. |
+| **Estado** | Etiqueta de estado (`Registrada` en verde o `Anulada` en gris); si la condición de vencimiento es `VENCIDA`, se añade la etiqueta `Vencida` en ámbar. |
+| **Acciones** | Botones **Ver**, **Editar** y **Anular**. En obligaciones anuladas, **Editar** y **Anular** permanecen deshabilitados. |
+
+- **Paginación:** muestra **8 registros por página**, el rango visible (por ejemplo, *«1–6 de 6 obligaciones»*), el indicador *«Página X de Y»* y los botones **Anterior** y **Siguiente**.
+- **Estados especiales:** durante la consulta muestra *«Cargando obligaciones…»*; si no existen filas muestra *«No hay obligaciones para mostrar.»* (o *«No se encontraron obligaciones con los filtros aplicados.»* cuando hay filtros activos); ante fallos de conexión muestra el mensaje de error y el botón **Reintentar**.
