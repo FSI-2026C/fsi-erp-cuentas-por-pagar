@@ -84,3 +84,36 @@ La tabla de obligaciones presenta desplazamiento horizontal en pantallas estrech
 
 - **Paginación:** muestra **8 registros por página**, el rango visible (por ejemplo, *«1–6 de 6 obligaciones»*), el indicador *«Página X de Y»* y los botones **Anterior** y **Siguiente**.
 - **Estados especiales:** durante la consulta muestra *«Cargando obligaciones…»*; si no existen filas muestra *«No hay obligaciones para mostrar.»* (o *«No se encontraron obligaciones con los filtros aplicados.»* cuando hay filtros activos); ante fallos de conexión muestra el mensaje de error y el botón **Reintentar**.
+
+---
+
+## 4. Registro de una nueva obligación
+
+Desde el listado, presione **Registrar obligación** (`#/obligaciones/registrar`). Los campos marcados con asterisco (`*`) son obligatorios.
+
+### 4.1 Secciones y campos del formulario
+
+1. **Proveedor y comprobante**
+   - **Proveedor (`*`):** lista únicamente los proveedores con estado **Activo** (`A`). Al seleccionar un proveedor, se muestra debajo su tipo y número de documento de identidad.
+   - **Tipo de comprobante (`*`):** tipos habilitados del catálogo.
+   - **Serie:** su obligatoriedad se adapta dinámicamente al tipo elegido (`doc_req_ser`). Para tipos como *Factura (`01`)* o *Boleta de venta (`03`)* es obligatoria (`*`); para *Recibo por servicios públicos (`14`)* aparece como opcional y puede dejarse vacía. Al enviar se normaliza a mayúsculas y espacios simples (hasta 64 caracteres).
+   - **Número (`*`):** texto de hasta 64 caracteres; conserva ceros iniciales y guiones (por ejemplo, `00001248`).
+   - El sistema impide registrar dos obligaciones vigentes (`REGISTRADA`) con la misma combinación de proveedor, tipo de comprobante, serie normalizada y número.
+
+2. **Fechas e importe**
+   - **Fecha de emisión (`*`):** fecha válida (`AAAA-MM-DD`).
+   - **Fecha de vencimiento (`*`):** fecha válida igual o posterior a la fecha de emisión.
+   - **Moneda (`*`):** admite únicamente las monedas habilitadas `PEN` (Sol peruano) o `USD` (Dólar estadounidense).
+   - **Importe (`*`):** valor decimal estrictamente mayor que cero, con hasta 12 dígitos enteros y 2 decimales (por ejemplo, `125.50`). Si se digita coma decimal, el cliente la normaliza a punto antes de validar.
+
+3. **Concepto y referencia de compra**
+   - **Concepto (opcional):** glosa comercial de hasta 500 caracteres.
+   - **Referencia de compra (opcional):** código de orden de compra (`OC`, hasta 128 caracteres). Si la orden de compra existe en la integración configurada con Compras, el sistema verifica coincidencia de proveedor, moneda, estado no anulado y saldo disponible por facturar.
+
+### 4.2 Idempotencia y confirmación
+
+Al abrir la pantalla de registro, el navegador genera automáticamente un token único de solicitud (`obl_sol_cod`). Si ocurre un fallo temporal de red y el operador vuelve a presionar **Registrar obligación** sin salir del formulario, se reutiliza el mismo token para evitar duplicar el registro.
+
+- Al pulsar **Registrar obligación**, si los datos son válidos, la obligación se crea con estado `REGISTRADA` y el sistema redirige a su vista de detalle (`#/obligaciones/{obl_cod}`).
+- Si existen errores de validación, aparece el aviso superior *«Revise los campos marcados.»* y el mensaje específico debajo de cada campo afectado.
+- El botón **Cancelar** regresa al listado sin guardar cambios.
