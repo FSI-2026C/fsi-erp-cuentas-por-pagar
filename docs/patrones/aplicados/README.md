@@ -28,6 +28,7 @@ Este directorio documenta la aplicación concreta, verificación y criterios de 
 | Antipatrones evitados | Alternativas descartadas y su reemplazo real en el código | [antipatrones-evitados.md](antipatrones-evitados.md) |
 | Lista de verificación de revisión | Criterios de revisión de código (PRs) por capa | [lista-verificacion-revision.md](lista-verificacion-revision.md) |
 | Matriz de trazabilidad | Relación patrón → reglas → código fuente → pruebas automatizadas | [matriz-trazabilidad.md](matriz-trazabilidad.md) |
+| Guía de extensión para incrementos futuros | Cómo extender `P-01`, `P-04`, `P-08` y `Puerto–Adaptador` en pagos, reversos y conciliación sin alterar `HU-01` | [guia-extension-incrementos.md](guia-extension-incrementos.md) |
 
 ## 3. Suites de verificación asociadas
 
