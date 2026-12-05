@@ -235,3 +235,82 @@ def test_cp09_reenvio_con_datos_distintos(cliente, payload):
     assert cliente.get(detalle(creada["obl_cod"])).data == creada
 
 
+@pytest.mark.django_db(transaction=True)
+def test_cp10_busqueda_combinada_y_estados_independientes(cliente, semillas, crear_pago):
+    obligacion = Obligacion.objects.get(pk="OBL-2026-0001")
+    crear_pago(obligacion, Decimal("10.25"))
+    crear_pago(obligacion, Decimal("20.00"), codigo="PAG-02", revertido=True)
+    RefCompra.objects.create(obligacion=obligacion, ref_tip="RECEPCION", ref_ext="OC-2026-0142-R")
+    combinados = {
+        "estado": "REGISTRADA", "moneda": "PEN", "tipo_comprobante": "01", "estado_pago": "PARCIAL",
+        "vencimiento": "VIGENTE", "fecha_emision_desde": "2026-11-15", "fecha_emision_hasta": "2026-11-15",
+        "fecha_vencimiento_desde": "2026-12-20", "fecha_vencimiento_hasta": "2026-12-20",
+    }
+    escenarios = [
+        ({**combinados, "q": q}, ["OBL-2026-0001"])
+        for q in ("F001-00001248", " f001-00001248 ", "Distribuidora del Sur", "20900123451", "00001248", "OC-2026-0142")
+    ] + [
+        ({**combinados, "q": "F001-00001248", "moneda": "USD"}, []),
+        ({"q": "00099120"}, ["OBL-2026-0005"]),
+        ({"estado": "REGISTRADA", "vencimiento": "VENCIDA", "estado_pago": "PENDIENTE"}, ["OBL-2026-0003"]),
+        ({"estado": "ANULADA", "vencimiento": "NO_APLICA", "estado_pago": "NO_APLICA"}, ["OBL-2026-0006"]),
+        ({"estado": "ANULADA", "vencimiento": "VENCIDA"}, []),
+    ]
+    for filtros, esperados in escenarios:
+        respuesta = cliente.get(OBLIGACIONES, filtros)
+        assert respuesta.status_code == 200, respuesta.data
+        assert respuesta.data["count"] == len(esperados), filtros
+        assert [fila["obl_cod"] for fila in respuesta.data["results"]] == esperados, filtros
+        if esperados == [obligacion.pk]:
+            fila = respuesta.data["results"][0]
+            assert (fila["condicion_vencimiento"], fila["estado_pago"], fila["total_pagado"], fila["saldo"]) == (
+                "VIGENTE", "PARCIAL", "10.25", "12439.75",
+            )
+    error_api(cliente.get(OBLIGACIONES, {"fecha_emision_desde": "2026-12-05", "fecha_emision_hasta": "2026-12-04"}),
+              400, "ERROR_VALIDACION", "fecha_emision_hasta")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cp11_detalle_vigente_y_anulado(cliente, semillas):
+    vigente = cliente.get(detalle("OBL-2026-0001"))
+    assert vigente.status_code == 200, vigente.data
+    assert (vigente.data["obl_imp"], vigente.data["total_pagado"], vigente.data["saldo"]) == ("12450.00", "0.00", "12450.00")
+    assert vigente.data["referencias_compra"] == [{"ref_tip": "OC", "ref_ext": "OC-2026-0142"}]
+    anulada = cliente.get(detalle("OBL-2026-0006"))
+    assert anulada.status_code == 200, anulada.data
+    assert (anulada.data["obl_imp"], anulada.data["saldo"], anulada.data["obl_anu_act"]) == ("6400.00", "0.00", "supervisor.cxp")
+    assert anulada.data["obl_anu_mot"].startswith("Comprobante ingresado")
+    assert anulada.data["obl_anu_ins"].startswith("2026-11-06T16:00:00")
+
+
+def test_cp12_edicion_controlada(cliente, payload):
+    creada = alta(cliente, payload, referencia_compra_oc="OC-QA-ANTERIOR")
+    vencimiento = date.fromisoformat(payload["obl_fec_ven"]) + timedelta(days=5)
+    cambios = {"obl_fec_ven": vencimiento.isoformat(), "obl_con": "Concepto corregido", "referencia_compra_oc": "OC-QA-NUEVA"}
+    respuesta = cliente.patch(detalle(creada["obl_cod"]), cambios, format="json")
+    assert respuesta.status_code == 200, respuesta.data
+    assert respuesta.data == cliente.get(detalle(creada["obl_cod"])).data
+    for campo in ("proveedor", "moneda", "obl_imp", "obl_doc_ser", "obl_doc_num", "obl_sol_cod"):
+        assert respuesta.data[campo] == creada[campo]
+    for campo, valor in cambios.items():
+        assert respuesta.data[campo] == valor
+    assert respuesta.data["referencias_compra"] == [{"ref_tip": "OC", "ref_ext": "OC-QA-NUEVA"}]
+
+
+def test_cp13_inmutabilidad_economica_y_anulada(cliente, payload):
+    creada = alta(cliente, payload)
+    otro = Proveedor.objects.create(
+        prv_cod="PRV-QA", prv_doc_tip="1", prv_doc_num="01234567", prv_nom="Proveedor QA", prv_est_reg="A",
+    )
+    ruta = detalle(creada["obl_cod"])
+    for campo, valor in (("proveedor", otro.pk), ("moneda", "USD"), ("obl_imp", "99.99")):
+        rechazada = cliente.patch(ruta, {campo: valor}, format="json")
+        error_api(rechazada, 400, "ERROR_VALIDACION", campo)
+        assert "RE_OblInmut" in rechazada.data["errores"][campo][0]
+    assert cliente.get(ruta).data == creada
+    anulada = anular(cliente, creada["obl_cod"], motivo=MOTIVO)
+    assert anulada.status_code == 200, anulada.data
+    error_api(cliente.patch(ruta, {"obl_con": "Cambio posterior"}, format="json"), 409, "ESTADO_INVALIDO")
+    assert cliente.get(ruta).data == anulada.data
+
+
