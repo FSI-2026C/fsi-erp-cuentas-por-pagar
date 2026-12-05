@@ -64,8 +64,21 @@ Evaluación realizada sobre las cuatro vistas propuestas en `docs/bocetos/` ([T-
 
 ## 5. Verificaciones realizadas
 
-- Revisión documental de coherencia entre HU-01 (#1), guía de arquitectura (`ARQUITECTURA.md`), diccionario de datos (`T-04`), referentes Odoo (`T-06`) y patrones (`T-05`).
-- Las comprobaciones automatizadas y la matriz de aceptación con evidencia ejecutable se completan tras la implementación integrada (`T-20` y `T-21`), diferenciando expresamente las pruebas automatizadas de la aceptación formal presencial del Product Owner.
+### 5.1 Matriz de aceptación funcional (`CA-01` a `CA-08`, T-21)
+
+Se distingue explícitamente la **evaluación técnica automatizada** (verificada mediante ejecución real de pruebas en PostgreSQL, API REST y Frontend) de la **aceptación formal presencial del Product Owner**, la cual requiere sesión de demostración y cierre administrativo en GitHub.
+
+| Criterio | Evidencia verificable ejecutada | Verificación técnica automatizada | Aceptación formal presencial del Product Owner |
+|---|---|---|---|
+| `CA-01` Registro | `test_modelos.py`, `test_api_obligaciones.py`, `test_qa_matriz_aceptacion.py` (`CP-01`..`CP-05`, `134 passed`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-02` Duplicidad documental | `test_modelos.py` (`uq_obligacion_comprobante_vigente`), `test_qa_matriz_aceptacion.py` (`CP-06`, `CP-07`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-03` Idempotencia de alta | `test_servicios_obligaciones.py`, `test_api_obligaciones.py` (`201` / `200` / `409 CONFLICTO_IDEMPOTENCIA`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-04` Consulta y filtros | `test_api_obligaciones.py`, `test_qa_matriz_aceptacion.py` (`CP-10`, búsqueda `F001-00001248` tras corregir `DEF-01`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-05` Detalle | `test_api_obligaciones.py`, `test_qa_matriz_aceptacion.py` (`CP-11`), `pantallas.test.tsx` | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-06` Modificación controlada | `test_api_obligaciones.py`, `test_qa_matriz_aceptacion.py` (`CP-12`, `CP-13`: `RE_OblInmut` y bloqueo en `ANULADA`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-07` Anulación lógica | `test_api_obligaciones.py`, `test_qa_matriz_aceptacion.py` (`CP-14`, `CP-15`: `DELETE` `405`, saldo `"0.00"`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| `CA-08` Datos referenciales | `test_api_obligaciones.py`, `test_qa_matriz_aceptacion.py` (`CP-16`: RUC/DNI, `uq_proveedor_identidad`, `RE_PrvEst`) | Conforme | Pendiente de acta de cierre de HU-01 |
+| Flujo UI e integración simulada | `vitest run` (`16 passed`), `vite build`, Chrome headless (`CP-17`) y `test_integracion_compras.py` (`CP-18`..`CP-20`) | Conforme (con Compras simulado) | Sujeto a validación integrada con otros módulos |
 
 ## 6. Registro de cambios
 
@@ -73,3 +86,4 @@ Evaluación realizada sobre las cuatro vistas propuestas en `docs/bocetos/` ([T-
 |---|---|---|---|
 | 2026-11-30 11:15 | Consolidación inicial de criterios de aceptación CA-01..CA-08, reglas y decisiones reversibles de HU-01 | `docs/desarrollo/producto.md` | `#1`, `#3` |
 | 2026-11-30 11:45 | Revisión funcional de los bocetos de T-09 con ajustes solicitados para T-14 y T-17 | `docs/desarrollo/producto.md` | `#11` |
+| 2026-12-05 10:00 | Consolidación de matriz de aceptación verificable de HU-01 distinguiendo verificación automatizada de aceptación presencial | `docs/desarrollo/producto.md` | `#22` |
