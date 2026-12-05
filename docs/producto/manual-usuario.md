@@ -117,3 +117,27 @@ Al abrir la pantalla de registro, el navegador genera automáticamente un token 
 - Al pulsar **Registrar obligación**, si los datos son válidos, la obligación se crea con estado `REGISTRADA` y el sistema redirige a su vista de detalle (`#/obligaciones/{obl_cod}`).
 - Si existen errores de validación, aparece el aviso superior *«Revise los campos marcados.»* y el mensaje específico debajo de cada campo afectado.
 - El botón **Cancelar** regresa al listado sin guardar cambios.
+
+---
+
+## 5. Edición controlada de una obligación
+
+Se accede pulsando **Editar** desde la fila del listado o desde la vista de detalle (`#/obligaciones/{obl_cod}/editar`). El título muestra **Editar obligación**.
+
+### 5.1 Restricciones según estado y regla `RE_OblInmut`
+
+| Condición | Comportamiento en el formulario |
+|---|---|
+| **Obligación `ANULADA`** | No permite editar. Muestra el mensaje *«La obligación está anulada.»* y el enlace **Ver obligación**. |
+| **Campos económicos (`RE_OblInmut`)** | **Proveedor**, **Moneda** e **Importe** permanecen deshabilitados con la ayuda *«Dato económico inmutable (RE_OblInmut).»*. Para corregir un error económico se debe anular lógicamente la obligación y registrar una nueva. |
+| **Con pagos vigentes (`PARCIAL` o `PAGADA`)** | Adicionalmente, se bloquean **Tipo de comprobante**, **Serie** y **Número** y se muestra el aviso *«El comprobante tiene pagos vigentes.»*. |
+
+### 5.2 Campos editables y guardado
+
+En una obligación `REGISTRADA` sin pagos vigentes pueden modificarse:
+
+- **Tipo de comprobante**, **Serie** y **Número** (sujetos a validación de unicidad documental y serie obligatoria según tipo).
+- **Fecha de emisión** y **Fecha de vencimiento** (manteniendo `vencimiento >= emisión`).
+- **Concepto** y **Referencia de compra** (`OC`).
+
+Al pulsar **Guardar cambios**, la aplicación envía únicamente los campos modificados (`PATCH`) y, tras guardar con éxito, redirige al detalle de la obligación. Si no hubo modificaciones respecto al registro original, regresa directamente al detalle sin enviar cambios innecesarios.
