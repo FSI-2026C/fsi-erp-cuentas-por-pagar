@@ -141,3 +141,26 @@ En una obligación `REGISTRADA` sin pagos vigentes pueden modificarse:
 - **Concepto** y **Referencia de compra** (`OC`).
 
 Al pulsar **Guardar cambios**, la aplicación envía únicamente los campos modificados (`PATCH`) y, tras guardar con éxito, redirige al detalle de la obligación. Si no hubo modificaciones respecto al registro original, regresa directamente al detalle sin enviar cambios innecesarios.
+
+---
+
+## 6. Detalle de obligación y anulación lógica
+
+### 6.1 Consulta del detalle (`#/obligaciones/{obl_cod}`)
+
+Al presionar **Ver** en la tabla, la cabecera presenta **Detalle de obligación**, el identificador `{comprobante} · {obl_cod}` y los botones **Editar** y **Anular obligación** (ambos deshabilitados si el estado es `ANULADA`).
+
+La ficha se divide en secciones:
+
+1. **Datos de la obligación:** incluye el badge de **Estado** (`Registrada` o `Anulada`), **Proveedor** (con tipo y número de documento), **Tipo de comprobante**, **Serie** (`—` si está vacía), **Número**, **Fecha de emisión**, **Fecha de vencimiento**, **Moneda**, **Importe**, **Referencia de compra** (lista de referencias asociadas o `—`), **Condición de vencimiento** (`Vigente`, `Vencida` o `No aplica`), **Estado de pago** (`Pendiente`, `Parcial`, `Pagada` o `No aplica`), **Saldo pendiente** y **Concepto**.
+2. **Datos de registro:** muestra **Registrado por**, **Fecha de registro** (zona horaria `America/Lima`) y **Token de alta** (`obl_sol_cod`).
+3. **Datos de anulación** *(visible únicamente cuando `obl_est` es `ANULADA`)*: muestra **Anulado por**, **Fecha de anulación** y **Motivo de anulación**. En estado `ANULADA`, el saldo pendiente es `0.00` y tanto la condición de vencimiento como el estado de pago muestran `No aplica`.
+
+### 6.2 Confirmación de anulación lógica
+
+Al pulsar **Anular** en el listado o **Anular obligación** en el detalle, se abre el diálogo modal **Confirmar anulación**:
+
+1. Muestra el resumen de la obligación (**Proveedor**, **Comprobante**, **Importe** y el cambio **Registrada → Anulada**).
+2. Advierte explícitamente que **el registro no se eliminará**, sino que cambiará su estado a «Anulada», seguirá disponible para consulta y no podrá editarse ni revertirse.
+3. Exige ingresar el **Motivo de anulación** con una longitud entre **10 y 500 caracteres** (el campo muestra un contador en tiempo real).
+4. Al confirmar, si la obligación tiene pagos vigentes o ya fue anulada previamente, el modal muestra el mensaje de rechazo devuelto por el servidor sin cerrar el diálogo. Si procede, el estado cambia a `ANULADA`, el saldo pasa a `0.00` y se libera la clave documental para registrar un nuevo comprobante corregido.
