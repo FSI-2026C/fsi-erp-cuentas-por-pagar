@@ -1,5 +1,7 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import DecimalValidator
 from django.db import IntegrityError, connection, transaction
 from django.db.models import DecimalField, Func, Max, Value
 from django.db.models.functions import Cast, Substr
@@ -34,6 +36,8 @@ HUELLA_OBLIGACION = (
 )
 CAMPOS_EDITABLES = (*DOCUMENTO_OBLIGACION, "obl_fec_emi", "obl_fec_ven", "obl_con")
 CAMPOS_ECONOMICOS = ("proveedor", "moneda", "obl_imp")
+CAMPO_IMPORTE = Obligacion._meta.get_field("obl_imp")
+VALIDAR_PRECISION_IMPORTE = DecimalValidator(CAMPO_IMPORTE.max_digits, CAMPO_IMPORTE.decimal_places)
 
 
 def _bloquear_altas(modelo):
@@ -75,6 +79,19 @@ def _validar_comprobante(tipo, serie, *, verificar_activo):
         raise ValidationError({"obl_doc_ser": ["El tipo de comprobante requiere serie."]})
 
 
+def _validar_importe_alta(valor):
+    try:
+        importe = Decimal(str(valor))
+        VALIDAR_PRECISION_IMPORTE(importe)
+    except (InvalidOperation, DjangoValidationError) as exc:
+        raise ValidationError({
+            "obl_imp": ["Ingrese un importe con hasta 12 dígitos enteros y 2 decimales."],
+        }) from exc
+    if importe <= 0:
+        raise ValidationError({"obl_imp": ["El importe debe ser mayor que cero."]})
+    return importe
+
+
 def validar_alta_obligacion(datos):
     _validar_fechas(datos["obl_fec_emi"], datos["obl_fec_ven"])
     _validar_comprobante(
@@ -89,8 +106,6 @@ def validar_alta_obligacion(datos):
         errores["moneda"] = ["El registro de obligaciones admite PEN y USD."]
     if not datos["obl_doc_num"]:
         errores["obl_doc_num"] = ["El número del comprobante es obligatorio."]
-    if Decimal(datos["obl_imp"]) <= 0:
-        errores["obl_imp"] = ["El importe debe ser mayor que cero."]
     if errores:
         raise ValidationError(errores)
 
@@ -202,6 +217,7 @@ def registrar_obligacion(*, datos, actor):
     datos["obl_sol_cod"] = token
     datos.setdefault("obl_doc_ser", "")
     _normalizar_documento(datos)
+    datos["obl_imp"] = _validar_importe_alta(datos["obl_imp"])
     referencias = _extraer_referencias(datos) or []
     huella = construir_huella_alta({**datos, "referencias_compra": referencias})
 
