@@ -37,3 +37,4 @@ Cada registro sigue esta estructura:
 | [ADR-008](ADR-008-capa-servicios-transaccional.md) | Capa de servicios transaccional | Aceptada — implementada en el módulo | 2026-12-02 |
 | [ADR-009](ADR-009-puertos-adaptadores-integracion.md) | Puertos y adaptadores para integración externa | Aceptada — implementada en el módulo (contratos externos pendientes de acuerdo) | 2026-12-04 |
 | [ADR-010](ADR-010-bloqueo-consultivo-orden-compra.md) | Bloqueo consultivo por orden de compra | Aceptada — implementada en el módulo (reglas definitivas sujetas a contrato) | 2026-12-04 |
+| [ADR-011](ADR-011-recepcion-idempotente-eventos-compras.md) | Recepción idempotente de eventos de Compras | Propuesta — pendiente de contrato bilateral | 2026-12-04 |
