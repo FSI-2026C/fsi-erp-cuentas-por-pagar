@@ -116,3 +116,44 @@ classDiagram
     Obligacion "1" -- "0..1" HuellaAltaObligacion : huella_alta
     Obligacion "1" -- "0..*" RefCompra : referencias_compra
 ```
+
+## 2. Frontera de integración externa (Puerto–Adaptador–Traductor)
+
+Representa el aislamiento de contratos preliminares en `backend/cuentas_por_pagar/integraciones/` respecto al núcleo transaccional de `services.py`.
+
+```mermaid
+flowchart LR
+    subgraph nucleo["Núcleo CxP"]
+        svc["services.py\nregistrar_obligacion / modificar_obligacion"]
+        view["views.py\nEventoCompraAPIView"]
+        db[("PostgreSQL\nRegistroEventoIntegracion\nRefCompra\npg_advisory_xact_lock")]
+    end
+
+    subgraph integracion["Frontera integraciones/ (contratos preliminares)"]
+        si["servicios_integracion.py\nvalidar_facturacion_contra_oc\nprocesar_evento_compra"]
+        trad["traductores.py\ntraducir_evento_compra\nproyectar_para_control_activos\nproyectar_para_motor_contable"]
+        cfg["configuracion.py\nobtener_puerto_compras()"]
+        puerto[["puertos.py (Protocol)\nPuertoCompras\nPuertoControlActivos\nPuertoContabilidad"]]
+        sim["adaptadores/compras_simulado.py\nComprasSimuladoAdapter"]
+        http["adaptadores/compras_http.py\nComprasHttpAdapter"]
+    end
+
+    subgraph externos["Módulos externos (pendiente de acuerdo bilateral)"]
+        compras["Compras (HTTP)"]
+        activos["Control de Activos"]
+        conta["Motor Contable"]
+    end
+
+    svc --> si
+    view --> si
+    si --> trad
+    si --> cfg
+    si --> db
+    cfg --> sim
+    cfg --> http
+    sim -. implementa .-> puerto
+    http -. implementa .-> puerto
+    http -- "GET eventos / POST ack" --> compras
+    trad -- "ProyeccionActivoFijoDTO" --> activos
+    trad -- "ProyeccionContableDTO" --> conta
+```
