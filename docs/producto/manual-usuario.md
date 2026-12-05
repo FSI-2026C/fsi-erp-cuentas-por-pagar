@@ -164,3 +164,28 @@ Al pulsar **Anular** en el listado o **Anular obligación** en el detalle, se ab
 2. Advierte explícitamente que **el registro no se eliminará**, sino que cambiará su estado a «Anulada», seguirá disponible para consulta y no podrá editarse ni revertirse.
 3. Exige ingresar el **Motivo de anulación** con una longitud entre **10 y 500 caracteres** (el campo muestra un contador en tiempo real).
 4. Al confirmar, si la obligación tiene pagos vigentes o ya fue anulada previamente, el modal muestra el mensaje de rechazo devuelto por el servidor sin cerrar el diálogo. Si procede, el estado cambia a `ANULADA`, el saldo pasa a `0.00` y se libera la clave documental para registrar un nuevo comprobante corregido.
+
+---
+
+## 7. Gestión del maestro local de proveedores
+
+Desde el menú lateral **Proveedores** (`#/proveedores`) se administra el catálogo local `F1M_PROVEEDOR`.
+
+### 7.1 Consulta y filtros
+
+- **Buscar proveedor:** búsqueda por nombre, RUC o DNI (y código interno desde API).
+- **Estado:** filtro por *Todos los estados*, *Activos* (`A`), *Inactivos* (`I`) o *Reservados* (`*`).
+- **Tabla de proveedores:** columnas **Código** (`PRV-NNNN`), **Proveedor**, **Documento** (`RUC` / `DNI` + número), **Estado** y **Acciones** (**Editar**, **Inactivar** / **Activar**).
+
+### 7.2 Alta, edición e inactivación
+
+Al presionar **Registrar proveedor** (o **Editar** en una fila) se despliega el formulario con los campos obligatorios:
+
+| Campo | Reglas de captura |
+|---|---|
+| **Tipo de documento** | `6` (**RUC**) o `1` (**DNI**). Si un registro previo tuviera otro código, se conserva disponible al editar. |
+| **Número de documento** | Para **RUC**: exactamente **11 dígitos** numéricos. Para **DNI**: exactamente **8 dígitos** numéricos. Conserva ceros iniciales. No puede repetirse la pareja `(tipo, número)`. |
+| **Razón social o nombre** | Texto obligatorio de hasta 200 caracteres. |
+| **Estado** | **Activo** (`A`) o **Inactivo** (`I`). |
+
+La acción rápida **Inactivar** / **Activar** cambia el estado de habilitación del proveedor. Conforme a la regla `RE_PrvEst`, inactivar un proveedor impide seleccionarlo en nuevas obligaciones, pero **no invalida ni oculta sus obligaciones históricas**.
