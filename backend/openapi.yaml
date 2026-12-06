@@ -571,6 +571,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorRespuesta'
           description: ''
+  /api/obligaciones/resumen/:
+    get:
+      operationId: obligaciones_resumen_retrieve
+      summary: Obtener resumen operativo y métricas KPI de obligaciones
+      tags:
+      - Obligaciones
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenObligaciones'
+          description: ''
   /api/proveedores/:
     get:
       operationId: proveedores_list
@@ -829,6 +846,43 @@ paths:
           description: ''
 components:
   schemas:
+    AlertaVencimientoResumen:
+      type: object
+      properties:
+        obl_cod:
+          type: string
+        comprobante:
+          type: string
+        prv_nom:
+          type: string
+        obl_fec_ven:
+          type: string
+          format: date
+        moneda:
+          type: string
+        saldo:
+          type: string
+        condicion_vencimiento:
+          $ref: '#/components/schemas/AlertaVencimientoResumenCondicionVencimientoEnum'
+        dias_restantes:
+          type: integer
+      required:
+      - comprobante
+      - condicion_vencimiento
+      - dias_restantes
+      - moneda
+      - obl_cod
+      - obl_fec_ven
+      - prv_nom
+      - saldo
+    AlertaVencimientoResumenCondicionVencimientoEnum:
+      enum:
+      - VIGENTE
+      - VENCIDA
+      type: string
+      description: |-
+        * `VIGENTE` - VIGENTE
+        * `VENCIDA` - VENCIDA
     AnularObligacion:
       type: object
       properties:
@@ -949,16 +1003,66 @@ components:
       - compra.registrada
       type: string
       description: '* `compra.registrada` - compra.registrada'
-    CondicionVencimientoEnum:
-      enum:
-      - VIGENTE
-      - VENCIDA
-      - NO_APLICA
-      type: string
-      description: |-
-        * `VIGENTE` - VIGENTE
-        * `VENCIDA` - VENCIDA
-        * `NO_APLICA` - NO_APLICA
+    ConteosResumen:
+      type: object
+      properties:
+        total_registradas:
+          type: integer
+        pendientes_pago:
+          type: integer
+        vencidas:
+          type: integer
+        por_vencer_7d:
+          type: integer
+        pagadas:
+          type: integer
+        anuladas:
+          type: integer
+      required:
+      - anuladas
+      - pagadas
+      - pendientes_pago
+      - por_vencer_7d
+      - total_registradas
+      - vencidas
+    DistribucionEstadoResumen:
+      type: object
+      properties:
+        clave:
+          type: string
+        etiqueta:
+          type: string
+        cantidad:
+          type: integer
+        saldo_pen:
+          type: string
+        saldo_usd:
+          type: string
+      required:
+      - cantidad
+      - clave
+      - etiqueta
+      - saldo_pen
+      - saldo_usd
+    DistribucionProveedorResumen:
+      type: object
+      properties:
+        prv_cod:
+          type: string
+        prv_nom:
+          type: string
+        cantidad:
+          type: integer
+        saldo_pen:
+          type: string
+        saldo_usd:
+          type: string
+      required:
+      - cantidad
+      - prv_cod
+      - prv_nom
+      - saldo_pen
+      - saldo_usd
     ErrorRespuesta:
       type: object
       properties:
@@ -1210,7 +1314,7 @@ components:
           title: Estado
         condicion_vencimiento:
           allOf:
-          - $ref: '#/components/schemas/CondicionVencimientoEnum'
+          - $ref: '#/components/schemas/ObligacionReadCondicionVencimientoEnum'
           readOnly: true
         estado_pago:
           allOf:
@@ -1284,6 +1388,16 @@ components:
       - tipo_comprobante
       - tipo_comprobante_detalle
       - total_pagado
+    ObligacionReadCondicionVencimientoEnum:
+      enum:
+      - VIGENTE
+      - VENCIDA
+      - NO_APLICA
+      type: string
+      description: |-
+        * `VIGENTE` - VIGENTE
+        * `VENCIDA` - VENCIDA
+        * `NO_APLICA` - NO_APLICA
     ObligacionUpdate:
       type: object
       properties:
@@ -1492,6 +1606,59 @@ components:
       required:
       - evento_id
       - procesado_previamente
+    ResumenObligaciones:
+      type: object
+      properties:
+        fecha_corte:
+          type: string
+          format: date
+        conteos:
+          $ref: '#/components/schemas/ConteosResumen'
+        saldos_por_moneda:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaldoMonedaResumen'
+        por_estado:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistribucionEstadoResumen'
+        por_proveedor:
+          type: array
+          items:
+            $ref: '#/components/schemas/DistribucionProveedorResumen'
+        alertas_vencimiento:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertaVencimientoResumen'
+      required:
+      - alertas_vencimiento
+      - conteos
+      - fecha_corte
+      - por_estado
+      - por_proveedor
+      - saldos_por_moneda
+    SaldoMonedaResumen:
+      type: object
+      properties:
+        moneda:
+          type: string
+        mon_des:
+          type: string
+        total_registrado:
+          type: string
+        saldo_por_pagar:
+          type: string
+        saldo_vencido:
+          type: string
+        cantidad_pendientes:
+          type: integer
+      required:
+      - cantidad_pendientes
+      - mon_des
+      - moneda
+      - saldo_por_pagar
+      - saldo_vencido
+      - total_registrado
     Salud:
       type: object
       properties:

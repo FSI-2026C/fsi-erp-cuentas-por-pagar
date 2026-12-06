@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -404,3 +405,175 @@ def actualizar_proveedor(*, proveedor, datos):
             return proveedor
     except IntegrityError as exc:
         raise traducir_integridad(exc) from exc
+
+
+def _fmt_decimal(valor: Decimal) -> str:
+    return format(valor, ".2f")
+
+
+def obtener_resumen_obligaciones() -> dict:
+    """Calcula métricas KPI, distribución operativa y próximos vencimientos sin mezclar monedas."""
+    hoy = timezone.localdate()
+    limite_proxima = hoy + timedelta(days=7)
+    cero = Decimal("0.00")
+
+    descripciones = {"PEN": "Sol", "USD": "Dólar estadounidense"}
+    for moneda in Moneda.objects.filter(pk__in=("PEN", "USD")):
+        descripciones[moneda.pk] = moneda.mon_des
+
+    saldos = {
+        codigo: {
+            "moneda": codigo,
+            "mon_des": descripciones[codigo],
+            "total_registrado": cero,
+            "saldo_por_pagar": cero,
+            "saldo_vencido": cero,
+            "cantidad_pendientes": 0,
+        }
+        for codigo in ("PEN", "USD")
+    }
+    estados = {
+        clave: {
+            "clave": clave,
+            "etiqueta": etiqueta,
+            "cantidad": 0,
+            "saldo_pen": cero,
+            "saldo_usd": cero,
+        }
+        for clave, etiqueta in (
+            ("VENCIDA", "Vencidas"),
+            ("PROXIMA", "Próximas (<= 7d)"),
+            ("VIGENTE", "Vigentes al día"),
+            ("PAGADA", "Pagadas"),
+            ("ANULADA", "Anuladas"),
+        )
+    }
+    proveedores = {}
+    conteos = {
+        "total_registradas": 0,
+        "pendientes_pago": 0,
+        "vencidas": 0,
+        "por_vencer_7d": 0,
+        "pagadas": 0,
+        "anuladas": 0,
+    }
+    pendientes_ordenables = []
+
+    obligaciones = Obligacion.objects.con_saldo().select_related("proveedor", "moneda").order_by(
+        "obl_fec_ven", "obl_cod",
+    )
+    for obligacion in obligaciones:
+        if obligacion.obl_est == EstadoObligacion.ANULADA:
+            conteos["anuladas"] += 1
+            estados["ANULADA"]["cantidad"] += 1
+            continue
+
+        conteos["total_registradas"] += 1
+        importe = Decimal(obligacion.obl_imp)
+        saldo = obligacion.saldo_calculado
+        mon = obligacion.moneda_id
+        vencida = obligacion.obl_fec_ven < hoy
+
+        if mon in saldos:
+            saldos[mon]["total_registrado"] += importe
+        if vencida:
+            conteos["vencidas"] += 1
+
+        if saldo <= cero:
+            conteos["pagadas"] += 1
+            estados["PAGADA"]["cantidad"] += 1
+            continue
+
+        conteos["pendientes_pago"] += 1
+        if mon in saldos:
+            saldos[mon]["saldo_por_pagar"] += saldo
+            saldos[mon]["cantidad_pendientes"] += 1
+            if vencida:
+                saldos[mon]["saldo_vencido"] += saldo
+
+        if vencida:
+            clave_estado = "VENCIDA"
+        elif obligacion.obl_fec_ven <= limite_proxima:
+            clave_estado = "PROXIMA"
+            conteos["por_vencer_7d"] += 1
+        else:
+            clave_estado = "VIGENTE"
+
+        estados[clave_estado]["cantidad"] += 1
+        if mon == "PEN":
+            estados[clave_estado]["saldo_pen"] += saldo
+        elif mon == "USD":
+            estados[clave_estado]["saldo_usd"] += saldo
+
+        prv = proveedores.setdefault(
+            obligacion.proveedor_id,
+            {
+                "prv_cod": obligacion.proveedor_id,
+                "prv_nom": obligacion.proveedor.prv_nom,
+                "cantidad": 0,
+                "saldo_pen": cero,
+                "saldo_usd": cero,
+            },
+        )
+        prv["cantidad"] += 1
+        if mon == "PEN":
+            prv["saldo_pen"] += saldo
+        elif mon == "USD":
+            prv["saldo_usd"] += saldo
+
+        comprobante = (
+            f"{obligacion.obl_doc_ser}-{obligacion.obl_doc_num}"
+            if obligacion.obl_doc_ser else obligacion.obl_doc_num
+        )
+        pendientes_ordenables.append({
+            "obl_cod": obligacion.obl_cod,
+            "comprobante": comprobante,
+            "prv_nom": obligacion.proveedor.prv_nom,
+            "obl_fec_ven": obligacion.obl_fec_ven,
+            "moneda": mon,
+            "saldo": _fmt_decimal(saldo),
+            "condicion_vencimiento": "VENCIDA" if vencida else "VIGENTE",
+            "dias_restantes": (obligacion.obl_fec_ven - hoy).days,
+        })
+
+    top_proveedores = sorted(
+        proveedores.values(),
+        key=lambda item: (-(item["saldo_pen"] + item["saldo_usd"]), -item["cantidad"], item["prv_cod"]),
+    )[:6]
+
+    return {
+        "fecha_corte": hoy,
+        "conteos": conteos,
+        "saldos_por_moneda": [
+            {
+                "moneda": item["moneda"],
+                "mon_des": item["mon_des"],
+                "total_registrado": _fmt_decimal(item["total_registrado"]),
+                "saldo_por_pagar": _fmt_decimal(item["saldo_por_pagar"]),
+                "saldo_vencido": _fmt_decimal(item["saldo_vencido"]),
+                "cantidad_pendientes": item["cantidad_pendientes"],
+            }
+            for item in saldos.values()
+        ],
+        "por_estado": [
+            {
+                "clave": item["clave"],
+                "etiqueta": item["etiqueta"],
+                "cantidad": item["cantidad"],
+                "saldo_pen": _fmt_decimal(item["saldo_pen"]),
+                "saldo_usd": _fmt_decimal(item["saldo_usd"]),
+            }
+            for item in estados.values()
+        ],
+        "por_proveedor": [
+            {
+                "prv_cod": item["prv_cod"],
+                "prv_nom": item["prv_nom"],
+                "cantidad": item["cantidad"],
+                "saldo_pen": _fmt_decimal(item["saldo_pen"]),
+                "saldo_usd": _fmt_decimal(item["saldo_usd"]),
+            }
+            for item in top_proveedores
+        ],
+        "alertas_vencimiento": pendientes_ordenables[:5],
+    }
