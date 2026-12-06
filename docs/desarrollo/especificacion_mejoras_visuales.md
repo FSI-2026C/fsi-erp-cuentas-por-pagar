@@ -82,3 +82,6 @@ Panel lateral contiguo al gráfico que lista hasta `5` obligaciones `REGISTRADA`
 | Fecha y hora | Estado | Resumen | Referencia |
 |---|---|---|---|
 | 2026-12-06 09:15 | Inicial | Definición de lineamientos visuales, KPIs reales, gráfico interactivo, alertas y refinamiento de vistas del módulo. | `docs/desarrollo/especificacion_mejoras_visuales.md` |
+| 2026-12-06 10:10 | Backend | Exposición del endpoint ligero `GET /api/obligaciones/resumen/` con totales por moneda (`PEN`/`USD`), conteos operativos, distribución y próximos vencimientos. | `views.py`, `services.py`, `serializers.py`, `openapi.yaml` |
+| 2026-12-06 16:45 | Frontend | Renovación del shell ERP con barra lateral oscura, tarjetas KPI, gráfico interactivo dona/barras, panel de vencimientos, chips de filtro y refinamiento de formularios, detalle, anulación y proveedores. | `frontend/src/` |
+| 2026-12-06 18:15 | Pendiente PO | Pruebas automatizadas de resumen y dashboard ejecutadas sin regresiones. Documento en **Pendiente de revisión y aprobación final** tras inspección manual local. | `test_resumen_obligaciones.py`, `dashboard.test.tsx` |
