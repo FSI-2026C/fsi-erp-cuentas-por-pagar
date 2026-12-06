@@ -22,12 +22,12 @@ export function ListadoObligacionesPage({ diagnostico }: { diagnostico: string |
 
   return (
     <>
-      <div className="cabecera-pagina">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2>Listado de obligaciones</h2>
-          <p>Supervise saldos pendientes, vencimientos próximos y comprobantes registrados.</p>
+          <h2 className="m-0 text-[17px] font-bold text-erp-ink">Listado de obligaciones</h2>
+          <p className="mt-1 text-xs text-erp-muted">Supervise saldos pendientes, vencimientos próximos y comprobantes registrados.</p>
         </div>
-        <div className="acciones-cabecera">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="boton" aria-expanded={mostrarAnalitica}
             onClick={() => setMostrarAnalitica((visible) => !visible)}>
             {mostrarAnalitica ? "Ocultar análisis" : "Mostrar análisis"}
@@ -48,7 +48,7 @@ export function ListadoObligacionesPage({ diagnostico }: { diagnostico: string |
       )}
 
       {!listado.diagnosticoActivo && mostrarAnalitica && resumen.datos && (
-        <div className="analitica-grid">
+        <div className="mb-4 grid grid-cols-[1.35fr_minmax(0,1fr)] gap-3.5 max-[1120px]:grid-cols-1">
           <GraficoDistribucionCxP
             resumen={resumen.datos}
             filtrosActuales={listado.filtros}
@@ -62,7 +62,7 @@ export function ListadoObligacionesPage({ diagnostico }: { diagnostico: string |
         </div>
       )}
 
-      <section className="panel" aria-label="Consulta de obligaciones">
+      <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white shadow-xs" aria-label="Consulta de obligaciones">
         <FiltrosObligaciones
           filtros={listado.filtros}
           tipos={catalogos.datos?.tipos ?? []}
@@ -94,9 +94,9 @@ export function ListadoObligacionesPage({ diagnostico }: { diagnostico: string |
         )}
       </section>
 
-      <div className="notas-listado">
-        <p>La anulación cambia el estado del registro y conserva la información para consulta.</p>
-        <p>Las obligaciones anuladas permanecen disponibles para consulta y no admiten edición ni una nueva anulación.</p>
+      <div className="mt-4 grid gap-1.5 text-[11px] text-erp-muted">
+        <p className="m-0">La anulación cambia el estado del registro y conserva la información para consulta.</p>
+        <p className="m-0">Las obligaciones anuladas permanecen disponibles para consulta y no admiten edición ni una nueva anulación.</p>
       </div>
 
       {seleccionada && (
