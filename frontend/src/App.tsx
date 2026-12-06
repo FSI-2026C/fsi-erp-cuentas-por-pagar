@@ -20,7 +20,7 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [hash]);
 
   return (
-    <LayoutErp proveedores={ruta.vista === "proveedores"}>
+    <LayoutErp proveedores={ruta.vista === "proveedores"} vista={ruta.vista}>
       {ruta.vista === "listado" && <ListadoObligacionesPage key={ruta.diagnostico} diagnostico={ruta.diagnostico} />}
       {ruta.vista === "nueva" && <FormularioObligacionPage />}
       {ruta.vista === "editar" && <FormularioObligacionPage key={ruta.codigo} codigo={ruta.codigo} />}
