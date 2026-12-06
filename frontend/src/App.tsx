@@ -20,13 +20,20 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [hash]);
 
   return (
-    <LayoutErp proveedores={ruta.vista === "proveedores"}>
+    <LayoutErp proveedores={ruta.vista === "proveedores"} vista={ruta.vista}>
       {ruta.vista === "listado" && <ListadoObligacionesPage key={ruta.diagnostico} diagnostico={ruta.diagnostico} />}
       {ruta.vista === "nueva" && <FormularioObligacionPage />}
       {ruta.vista === "editar" && <FormularioObligacionPage key={ruta.codigo} codigo={ruta.codigo} />}
       {ruta.vista === "detalle" && <DetalleObligacionPage key={ruta.codigo} codigo={ruta.codigo} />}
       {ruta.vista === "proveedores" && <ProveedoresPage />}
-      {ruta.vista === "desconocida" && <div className="panel panel-interno"><h2>Página no encontrada</h2><a className="volver" href="#/obligaciones">← Volver al listado</a></div>}
+      {ruta.vista === "desconocida" && (
+        <div className="rounded-[10px] border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="m-0 text-[17px] font-bold text-erp-ink">Página no encontrada</h2>
+          <a className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-erp-muted hover:text-erp-accent hover:underline" href="#/obligaciones">
+            ← Volver al listado
+          </a>
+        </div>
+      )}
     </LayoutErp>
   );
 }

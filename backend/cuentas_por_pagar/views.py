@@ -32,6 +32,7 @@ from .serializers import (
     ObligacionUpdateSerializer,
     ProveedorSerializer,
     ResultadoEventoCompraSerializer,
+    ResumenObligacionesSerializer,
     SaludSerializer,
     TipoComprobanteSerializer,
 )
@@ -259,6 +260,15 @@ class ObligacionViewSet(
         entrada.is_valid(raise_exception=True)
         obligacion = entrada.save()
         return self._respuesta_obligacion(obligacion.pk)
+
+    @extend_schema(
+        summary="Obtener resumen operativo y métricas KPI de obligaciones",
+        responses={200: ResumenObligacionesSerializer},
+    )
+    @action(detail=False, methods=["get"], url_path="resumen")
+    def resumen(self, request):
+        salida = ResumenObligacionesSerializer(Obligacion.objects.resumen_operativo())
+        return Response(salida.data)
 
     @extend_schema(
         summary="Anular lógicamente una obligación",

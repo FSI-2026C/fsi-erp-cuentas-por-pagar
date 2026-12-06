@@ -38,3 +38,30 @@ export function nombreDocumentoIdentidad(tipo: string): string {
   if (tipo === "1") return "DNI";
   return `Tipo ${tipo}`;
 }
+
+export function textoACentavos(valor: string): bigint {
+  const partes = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(valor.trim());
+  if (!partes) return 0n;
+  const [, signo, entero, decimal = ""] = partes;
+  const magnitud = BigInt(entero) * 100n + BigInt(decimal.padEnd(2, "0"));
+  return signo ? -magnitud : magnitud;
+}
+
+export function centavosATexto(centavos: bigint): string {
+  const negativo = centavos < 0n;
+  const abs = negativo ? -centavos : centavos;
+  const entero = abs / 100n;
+  const dec = (abs % 100n).toString().padStart(2, "0");
+  return `${negativo ? "-" : ""}${entero}.${dec}`;
+}
+
+export function sumarImportesTexto(a: string, b: string): string {
+  return centavosATexto(textoACentavos(a) + textoACentavos(b));
+}
+
+export function razonCentavos(valor: bigint, base: bigint, escala = 100000): number {
+  if (base <= 0n || valor <= 0n) return 0;
+  const factor = BigInt(escala);
+  const unidades = (valor * factor) / base;
+  return Number(unidades) / escala;
+}

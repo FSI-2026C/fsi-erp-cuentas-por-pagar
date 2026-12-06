@@ -84,3 +84,57 @@ export interface FiltrosObligacion {
   page?: number;
   page_size?: number;
 }
+
+export interface ConteosResumen {
+  total_registradas: number;
+  pendientes_pago: number;
+  vencidas: number;
+  por_vencer_7d: number;
+  pagadas: number;
+  anuladas: number;
+}
+
+export interface SaldoMonedaResumen {
+  moneda: string;
+  mon_des: string;
+  total_registrado: string;
+  saldo_por_pagar: string;
+  saldo_vencido: string;
+  cantidad_pendientes: number;
+}
+
+export interface ItemDistribucionEstado {
+  clave: "VENCIDA" | "PROXIMA" | "VIGENTE" | "PAGADA" | "ANULADA";
+  etiqueta: string;
+  cantidad: number;
+  saldo_pen: string;
+  saldo_usd: string;
+}
+
+export interface ItemDistribucionProveedor {
+  prv_cod: string;
+  prv_nom: string;
+  cantidad: number;
+  saldo_pen: string;
+  saldo_usd: string;
+}
+
+export interface AlertaVencimiento {
+  obl_cod: string;
+  comprobante: string;
+  prv_nom: string;
+  obl_fec_ven: string;
+  moneda: string;
+  saldo: string;
+  condicion_vencimiento: "VIGENTE" | "VENCIDA";
+  dias_restantes: number;
+}
+
+export interface ResumenObligaciones {
+  fecha_corte: string;
+  conteos: ConteosResumen;
+  saldos_por_moneda: SaldoMonedaResumen[];
+  por_estado: ItemDistribucionEstado[];
+  por_proveedor: ItemDistribucionProveedor[];
+  alertas_vencimiento: AlertaVencimiento[];
+}

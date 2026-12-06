@@ -1,15 +1,14 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { extraerErroresCampo } from "../api/http";
-import { obligacionesApi } from "../api/obligaciones";
 import { Campo } from "../components/Campo";
 import { EstadoListado } from "../components/EstadoListado";
 import { useCatalogos } from "../hooks/useCatalogos";
-import { useObligacion } from "../hooks/useObligaciones";
+import { useMutacionObligaciones, useObligacion } from "../hooks/useObligaciones";
 import { useProveedores } from "../hooks/useProveedores";
 import type { Moneda, TipoComprobante } from "../types/catalogo";
 import type { Obligacion } from "../types/obligacion";
 import type { Proveedor } from "../types/proveedor";
+import { extraerErroresCampo } from "../utils/errores";
 import { nombreDocumentoIdentidad } from "../utils/formato";
 import { urlObligacion } from "../utils/rutas";
 import { datosFormulario, payloadAlta, payloadEdicion, validarObligacion } from "../utils/validacion";
@@ -20,6 +19,7 @@ const notaInmutabilidad = "Dato económico inmutable (RE_OblInmut).";
 function Formulario({ original, tipos, monedas, proveedores }: {
   original?: Obligacion; tipos: TipoComprobante[]; monedas: Moneda[]; proveedores: Proveedor[];
 }) {
+  const mutacion = useMutacionObligaciones();
   const [datos, setDatos] = useState(() => datosFormulario(original));
   const [token] = useState(() => original ? "" : crypto.randomUUID());
   const [errores, setErrores] = useState<Partial<Record<string, string>>>({});
@@ -61,9 +61,9 @@ function Formulario({ original, tipos, monedas, proveedores }: {
       let guardada: Obligacion;
       if (original) {
         const cambios = payloadEdicion(datos, original);
-        guardada = Object.keys(cambios).length ? await obligacionesApi.actualizar(original.obl_cod, cambios) : original;
+        guardada = Object.keys(cambios).length ? await mutacion.actualizar(original.obl_cod, cambios) : original;
       } else {
-        guardada = await obligacionesApi.crear(payloadAlta(datos, token));
+        guardada = await mutacion.crear(payloadAlta(datos, token));
       }
       window.location.hash = urlObligacion(guardada.obl_cod);
     } catch (error) {
@@ -75,13 +75,16 @@ function Formulario({ original, tipos, monedas, proveedores }: {
   }
 
   return (
-    <form className="panel panel-interno" onSubmit={guardar} noValidate>
-      {errorGeneral && <p className="aviso-error" role="alert">{errorGeneral}</p>}
-      <fieldset disabled={pendiente}>
-        <section className="seccion-panel" aria-labelledby="proveedor-comprobante">
-          <h3 id="proveedor-comprobante">Proveedor y comprobante</h3>
-          <div className="cuadricula formulario-tres">
-            <Campo etiqueta="Proveedor" obligatorio clase="dos-columnas" error={errores.proveedor}
+    <form className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-6 shadow-xs max-md:p-4" onSubmit={guardar} noValidate>
+      {errorGeneral && <p className="mb-3.5 rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700" role="alert">{errorGeneral}</p>}
+      <fieldset disabled={pendiente} className="m-0 min-w-0 border-0 p-0">
+        <section aria-labelledby="proveedor-comprobante">
+          <div className="mb-4 flex items-center justify-between gap-2.5">
+            <h3 id="proveedor-comprobante" className="m-0 text-sm font-bold text-erp-ink">Proveedor y comprobante</h3>
+            {original && <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-erp-muted">Campos económicos bloqueados (RE_OblInmut)</span>}
+          </div>
+          <div className="grid grid-cols-3 items-start gap-4 max-md:grid-cols-2 max-[480px]:grid-cols-1">
+            <Campo etiqueta="Proveedor" obligatorio clase="col-span-2 max-[480px]:col-span-1" error={errores.proveedor}
               ayuda={[proveedorIdentidad, original && notaInmutabilidad].filter(Boolean).join(" · ")}>
               <select required disabled={Boolean(original)} {...campo("proveedor")}>
                 <option value="">Seleccione un proveedor</option>
@@ -102,11 +105,15 @@ function Formulario({ original, tipos, monedas, proveedores }: {
               <input required disabled={hayPagos} maxLength={64} {...campo("obl_doc_num")} />
             </Campo>
           </div>
-          <p className="nota">{hayPagos ? "El comprobante tiene pagos vigentes." : "No se permite repetir proveedor, tipo de comprobante, serie y número."}</p>
+          <p className="mt-2.5 text-[11px] text-erp-muted">{hayPagos ? "El comprobante tiene pagos vigentes." : "No se permite repetir proveedor, tipo de comprobante, serie y número."}</p>
         </section>
-        <section className="seccion-panel" aria-labelledby="fechas-importe">
-          <h3 id="fechas-importe">Fechas e importe</h3>
-          <div className="cuadricula formulario-cuatro">
+
+        <section className="mt-5.5 border-t border-slate-200 pt-5" aria-labelledby="fechas-importe">
+          <div className="mb-4 flex items-center justify-between gap-2.5">
+            <h3 id="fechas-importe" className="m-0 text-sm font-bold text-erp-ink">Fechas e importe</h3>
+            {original && <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-erp-muted">Moneda e importe protegidos</span>}
+          </div>
+          <div className="grid grid-cols-4 items-start gap-4 max-[950px]:grid-cols-2 max-[480px]:grid-cols-1">
             <Campo etiqueta="Fecha de emisión" obligatorio error={errores.obl_fec_emi}>
               <input required type="date" max="9999-12-31" {...campo("obl_fec_emi")} />
             </Campo>
@@ -125,10 +132,11 @@ function Formulario({ original, tipos, monedas, proveedores }: {
             </Campo>
           </div>
         </section>
-        <section className="seccion-panel" aria-labelledby="concepto-referencia">
-          <h3 id="concepto-referencia">Concepto y referencia de compra</h3>
-          <div className="cuadricula formulario-tres">
-            <Campo etiqueta="Concepto" opcional clase="dos-columnas" error={errores.obl_con}>
+
+        <section className="mt-5.5 border-t border-slate-200 pt-5" aria-labelledby="concepto-referencia">
+          <h3 id="concepto-referencia" className="mb-4 text-sm font-bold text-erp-ink">Concepto y referencia de compra</h3>
+          <div className="grid grid-cols-3 items-start gap-4 max-md:grid-cols-2 max-[480px]:grid-cols-1">
+            <Campo etiqueta="Concepto" opcional clase="col-span-2 max-[480px]:col-span-1" error={errores.obl_con}>
               <textarea rows={3} maxLength={500} {...campo("obl_con")} />
             </Campo>
             <Campo etiqueta="Referencia de compra" opcional error={errores.referencia_compra_oc ?? errores.referencias_compra}>
@@ -136,7 +144,8 @@ function Formulario({ original, tipos, monedas, proveedores }: {
             </Campo>
           </div>
         </section>
-        <div className="acciones-formulario">
+
+        <div className="mt-5.5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">
           {pendiente ? <button type="button" className="boton" disabled>Cancelar</button> : <a href="#/obligaciones" className="boton">Cancelar</a>}
           <button className="boton boton-primario" type="submit">{pendiente ? "Guardando…" : original ? "Guardar cambios" : "Registrar obligación"}</button>
         </div>
@@ -150,8 +159,12 @@ function FormularioConCatalogos({ original }: { original?: Obligacion }) {
   const proveedores = useProveedores("A", !original);
   const error = catalogos.error ?? proveedores.error;
   if (!catalogos.datos || (!original && !proveedores.datos)) {
-    return <div className="panel"><EstadoListado cargando={!error} error={error} recurso="datos del formulario"
-      reintentar={() => { if (catalogos.error) catalogos.recargar(); if (proveedores.error) proveedores.recargar(); }} /></div>;
+    return (
+      <div className="min-w-0 rounded-[10px] border border-slate-200 bg-white shadow-xs">
+        <EstadoListado cargando={!error} error={error} recurso="datos del formulario"
+          reintentar={() => { if (catalogos.error) catalogos.recargar(); if (proveedores.error) proveedores.recargar(); }} />
+      </div>
+    );
   }
   return <Formulario original={original} tipos={catalogos.datos.tipos} monedas={catalogos.datos.monedas} proveedores={proveedores.datos ?? []} />;
 }
@@ -159,10 +172,19 @@ function FormularioConCatalogos({ original }: { original?: Obligacion }) {
 function FormularioEdicion({ codigo }: { codigo: string }) {
   const consulta = useObligacion(codigo);
   if (!consulta.datos) {
-    return <div className="panel"><EstadoListado {...consulta} recurso="datos de la obligación" reintentar={consulta.recargar} /></div>;
+    return (
+      <div className="min-w-0 rounded-[10px] border border-slate-200 bg-white shadow-xs">
+        <EstadoListado {...consulta} recurso="datos de la obligación" reintentar={consulta.recargar} />
+      </div>
+    );
   }
   if (consulta.datos.obl_est === "ANULADA") {
-    return <div className="panel panel-interno"><p>La obligación está anulada.</p><a className="enlace" href={urlObligacion(codigo)}>Ver obligación</a></div>;
+    return (
+      <div className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-6 shadow-xs">
+        <p className="m-0">La obligación está anulada.</p>
+        <a className="mt-2 inline-block text-xs font-medium text-erp-accent hover:underline" href={urlObligacion(codigo)}>Ver obligación</a>
+      </div>
+    );
   }
   return <FormularioConCatalogos original={consulta.datos} />;
 }
@@ -170,9 +192,14 @@ function FormularioEdicion({ codigo }: { codigo: string }) {
 export function FormularioObligacionPage({ codigo }: { codigo?: string }) {
   return (
     <>
-      <a className="volver" href="#/obligaciones">← Volver al listado</a>
-      <div className="cabecera-pagina">
-        <div><h2>{codigo ? "Editar obligación" : "Registrar obligación"}</h2><p>Los campos con <span className="asterisco">*</span> son obligatorios.</p></div>
+      <a className="mb-3.5 inline-flex items-center gap-1.5 text-xs font-medium text-erp-muted hover:text-erp-accent hover:underline" href="#/obligaciones">
+        ← Volver al listado
+      </a>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="m-0 text-[17px] font-bold text-erp-ink">{codigo ? "Editar obligación" : "Registrar obligación"}</h2>
+          <p className="mt-1 text-xs text-erp-muted">Los campos con <span className="text-red-700">*</span> son obligatorios.</p>
+        </div>
       </div>
       {codigo ? <FormularioEdicion codigo={codigo} /> : <FormularioConCatalogos />}
     </>

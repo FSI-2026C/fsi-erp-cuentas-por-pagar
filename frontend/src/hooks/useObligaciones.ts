@@ -1,6 +1,9 @@
 import { useCallback, useState } from "react";
 import { obligacionesApi } from "../api/obligaciones";
-import type { AnularObligacionPayload, FiltrosObligacion, ObligacionPaginada } from "../types/obligacion";
+import type {
+  AnularObligacionPayload, FiltrosObligacion, ObligacionEdicionPayload,
+  ObligacionNuevaPayload, ObligacionPaginada,
+} from "../types/obligacion";
 import { useConsulta } from "./useConsulta";
 
 export const TAMANO_PAGINA = 8;
@@ -29,6 +32,7 @@ export function useObligaciones(diagnostico: string | null) {
     filtros,
     diagnosticoActivo: simulado,
     cambiarFiltros: (cambios: FiltrosObligacion) => setFiltros((actuales) => ({ ...actuales, ...cambios, page: 1 })),
+    aplicarFiltrosExactos: (nuevos: FiltrosObligacion) => setFiltros({ ...filtrosIniciales, ...nuevos, page: 1 }),
     cambiarPagina: (page: number) => setFiltros((actuales) => ({ ...actuales, page })),
     limpiarFiltros: () => setFiltros(filtrosIniciales),
     datos: escenario === "vacio" ? vacio : consulta.datos,
@@ -41,5 +45,17 @@ export function useObligaciones(diagnostico: string | null) {
 
 export function useObligacion(cod: string) {
   const cargar = useCallback((signal: AbortSignal) => obligacionesApi.obtener(cod, signal), [cod]);
-  return useConsulta(cargar);
+  const consulta = useConsulta(cargar);
+
+  return {
+    ...consulta,
+    anular: (payload: AnularObligacionPayload) => obligacionesApi.anular(cod, payload),
+  };
+}
+
+export function useMutacionObligaciones() {
+  return {
+    crear: (datos: ObligacionNuevaPayload) => obligacionesApi.crear(datos),
+    actualizar: (cod: string, cambios: ObligacionEdicionPayload) => obligacionesApi.actualizar(cod, cambios),
+  };
 }

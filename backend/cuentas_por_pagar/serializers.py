@@ -298,3 +298,57 @@ class SaludSerializer(serializers.Serializer):
     version = serializers.CharField()
     base_datos = serializers.CharField()
     integracion_compras_modo = serializers.CharField()
+
+
+class ConteosResumenSerializer(serializers.Serializer):
+    total_registradas = serializers.IntegerField()
+    pendientes_pago = serializers.IntegerField()
+    vencidas = serializers.IntegerField()
+    por_vencer_7d = serializers.IntegerField()
+    pagadas = serializers.IntegerField()
+    anuladas = serializers.IntegerField()
+
+
+class SaldoMonedaResumenSerializer(serializers.Serializer):
+    moneda = serializers.CharField()
+    mon_des = serializers.CharField()
+    total_registrado = serializers.CharField()
+    saldo_por_pagar = serializers.CharField()
+    saldo_vencido = serializers.CharField()
+    cantidad_pendientes = serializers.IntegerField()
+
+
+class DistribucionEstadoResumenSerializer(serializers.Serializer):
+    clave = serializers.CharField()
+    etiqueta = serializers.CharField()
+    cantidad = serializers.IntegerField()
+    saldo_pen = serializers.CharField()
+    saldo_usd = serializers.CharField()
+
+
+class DistribucionProveedorResumenSerializer(serializers.Serializer):
+    prv_cod = serializers.CharField()
+    prv_nom = serializers.CharField()
+    cantidad = serializers.IntegerField()
+    saldo_pen = serializers.CharField()
+    saldo_usd = serializers.CharField()
+
+
+class AlertaVencimientoResumenSerializer(serializers.Serializer):
+    obl_cod = serializers.CharField()
+    comprobante = serializers.CharField()
+    prv_nom = serializers.CharField()
+    obl_fec_ven = serializers.DateField()
+    moneda = serializers.CharField()
+    saldo = serializers.CharField()
+    condicion_vencimiento = serializers.ChoiceField(choices=["VIGENTE", "VENCIDA"])
+    dias_restantes = serializers.IntegerField()
+
+
+class ResumenObligacionesSerializer(serializers.Serializer):
+    fecha_corte = serializers.DateField()
+    conteos = ConteosResumenSerializer()
+    saldos_por_moneda = SaldoMonedaResumenSerializer(many=True)
+    por_estado = DistribucionEstadoResumenSerializer(many=True)
+    por_proveedor = DistribucionProveedorResumenSerializer(many=True)
+    alertas_vencimiento = AlertaVencimientoResumenSerializer(many=True)
