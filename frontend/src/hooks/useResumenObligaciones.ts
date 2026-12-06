@@ -1,24 +1,13 @@
 import { useCallback } from "react";
 import { obligacionesApi } from "../api/obligaciones";
 import type { Obligacion, ResumenObligaciones } from "../types/obligacion";
-import { formatearComprobante } from "../utils/formato";
+import { formatearComprobante, sumarImportesTexto } from "../utils/formato";
 import { useConsulta } from "./useConsulta";
 
 function esResumenValido(valor: unknown): valor is ResumenObligaciones {
   if (!valor || typeof valor !== "object") return false;
   const obj = valor as Partial<ResumenObligaciones>;
   return Boolean(obj.conteos && Array.isArray(obj.saldos_por_moneda) && Array.isArray(obj.por_estado));
-}
-
-function sumarDecimalTexto(a: string, b: string): string {
-  const n = (v: string) => {
-    const [ent = "0", dec = ""] = v.split(".");
-    const limpio = dec.padEnd(2, "0").slice(0, 2);
-    return Number(ent) * 100 + Number(limpio);
-  };
-  const total = n(a) + n(b);
-  const abs = Math.abs(total);
-  return `${total < 0 ? "-" : ""}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
 
 function construirRespaldoDesdeLista(items: Obligacion[]): ResumenObligaciones {
@@ -46,11 +35,11 @@ function construirRespaldoDesdeLista(items: Obligacion[]): ResumenObligaciones {
     }
     pendientesPago += 1;
     const moneda = o.moneda === "USD" ? saldos.USD : saldos.PEN;
-    moneda.total_registrado = sumarDecimalTexto(moneda.total_registrado, o.obl_imp);
-    moneda.saldo_por_pagar = sumarDecimalTexto(moneda.saldo_por_pagar, o.saldo);
+    moneda.total_registrado = sumarImportesTexto(moneda.total_registrado, o.obl_imp);
+    moneda.saldo_por_pagar = sumarImportesTexto(moneda.saldo_por_pagar, o.saldo);
     moneda.cantidad_pendientes += 1;
     if (o.condicion_vencimiento === "VENCIDA") {
-      moneda.saldo_vencido = sumarDecimalTexto(moneda.saldo_vencido, o.saldo);
+      moneda.saldo_vencido = sumarImportesTexto(moneda.saldo_vencido, o.saldo);
     }
   }
 

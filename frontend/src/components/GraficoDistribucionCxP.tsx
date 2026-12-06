@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FiltrosObligacion, ResumenObligaciones } from "../types/obligacion";
-import { formatearImporte } from "../utils/formato";
+import { formatearImporte, razonCentavos, textoACentavos } from "../utils/formato";
 
 type Dimension = "estado" | "proveedor";
 type Metrica = "cantidad" | "PEN" | "USD";
@@ -8,7 +8,7 @@ type Metrica = "cantidad" | "PEN" | "USD";
 interface FilaGrafico {
   id: string;
   etiqueta: string;
-  valor: number;
+  magnitud: bigint;
   textoValor: string;
   color: string;
   filtro: FiltrosObligacion;
@@ -23,11 +23,6 @@ const coloresEstado: Record<string, string> = {
 };
 
 const coloresProveedor = ["#0d5bd7", "#0f766e", "#1e3a5f", "#d97706", "#475569", "#0284c7"];
-
-function aNumeroDecimal(texto: string): number {
-  const n = Number(texto);
-  return Number.isFinite(n) ? n : 0;
-}
 
 function filtroPorEstado(clave: string): FiltrosObligacion {
   if (clave === "VENCIDA") return { estado: "REGISTRADA", vencimiento: "VENCIDA" };
@@ -49,31 +44,25 @@ export function GraficoDistribucionCxP({ resumen, filtrosActuales, aplicarFiltro
 
   const filasBase: FilaGrafico[] = dimension === "estado"
     ? resumen.por_estado.map((item) => {
-      const valor = metrica === "cantidad"
-        ? item.cantidad
-        : aNumeroDecimal(metrica === "PEN" ? item.saldo_pen : item.saldo_usd);
+      const montoTexto = metrica === "PEN" ? item.saldo_pen : item.saldo_usd;
+      const magnitud = metrica === "cantidad" ? BigInt(item.cantidad) : textoACentavos(montoTexto);
       return {
         id: item.clave,
         etiqueta: item.etiqueta,
-        valor,
-        textoValor: metrica === "cantidad"
-          ? `${item.cantidad}`
-          : formatearImporte(metrica, metrica === "PEN" ? item.saldo_pen : item.saldo_usd),
+        magnitud,
+        textoValor: metrica === "cantidad" ? `${item.cantidad}` : formatearImporte(metrica, montoTexto),
         color: coloresEstado[item.clave] ?? "#64748b",
         filtro: filtroPorEstado(item.clave),
       };
     })
     : resumen.por_proveedor.map((item, indice) => {
-      const valor = metrica === "cantidad"
-        ? item.cantidad
-        : aNumeroDecimal(metrica === "PEN" ? item.saldo_pen : item.saldo_usd);
+      const montoTexto = metrica === "PEN" ? item.saldo_pen : item.saldo_usd;
+      const magnitud = metrica === "cantidad" ? BigInt(item.cantidad) : textoACentavos(montoTexto);
       return {
         id: item.prv_cod,
         etiqueta: item.prv_nom,
-        valor,
-        textoValor: metrica === "cantidad"
-          ? `${item.cantidad}`
-          : formatearImporte(metrica, metrica === "PEN" ? item.saldo_pen : item.saldo_usd),
+        magnitud,
+        textoValor: metrica === "cantidad" ? `${item.cantidad}` : formatearImporte(metrica, montoTexto),
         color: coloresProveedor[indice % coloresProveedor.length],
         filtro: { proveedor: item.prv_cod },
       };
@@ -81,10 +70,10 @@ export function GraficoDistribucionCxP({ resumen, filtrosActuales, aplicarFiltro
 
   const filasVisibles = dimension === "estado"
     ? filasBase
-    : filasBase.filter((item) => item.valor > 0);
-  const filasConValor = filasVisibles.filter((item) => item.valor > 0);
-  const totalNumerico = filasConValor.reduce((acc, item) => acc + item.valor, 0);
-  const maxValor = Math.max(1, ...filasVisibles.map((item) => item.valor));
+    : filasBase.filter((item) => item.magnitud > 0n);
+  const filasConValor = filasVisibles.filter((item) => item.magnitud > 0n);
+  const totalMagnitud = filasConValor.reduce((acc, item) => acc + item.magnitud, 0n);
+  const maxMagnitud = filasVisibles.reduce((max, item) => (item.magnitud > max ? item.magnitud : max), 1n);
 
   const radio = 52;
   const circunferencia = 2 * Math.PI * radio;
@@ -92,7 +81,7 @@ export function GraficoDistribucionCxP({ resumen, filtrosActuales, aplicarFiltro
 
   const saldoMoneda = resumen.saldos_por_moneda.find((item) => item.moneda === metrica);
   const textoTotalGeneral = metrica === "cantidad"
-    ? `${totalNumerico}`
+    ? `${totalMagnitud}`
     : formatearImporte(metrica, saldoMoneda?.saldo_por_pagar ?? "0.00");
   const itemEnfocado = filasVisibles.find((item) => item.id === activa);
 
@@ -127,8 +116,8 @@ export function GraficoDistribucionCxP({ resumen, filtrosActuales, aplicarFiltro
           <div className="dona-contenedor">
             <svg className="dona-svg" viewBox="0 0 140 140" role="img" aria-label="Gráfico de distribución">
               <circle cx="70" cy="70" r={radio} fill="none" stroke="#eef2f6" strokeWidth="18" />
-              {totalNumerico > 0 && filasConValor.map((item) => {
-                const fraccion = item.valor / totalNumerico;
+              {totalMagnitud > 0n && filasConValor.map((item) => {
+                const fraccion = razonCentavos(item.magnitud, totalMagnitud);
                 const longitud = fraccion * circunferencia;
                 const offset = -acumulado * circunferencia;
                 acumulado += fraccion;
@@ -157,7 +146,9 @@ export function GraficoDistribucionCxP({ resumen, filtrosActuales, aplicarFiltro
 
           <div className="barras-lista">
             {filasVisibles.map((item) => {
-              const porcentaje = totalNumerico > 0 ? Math.round((item.valor / maxValor) * 100) : 0;
+              const porcentaje = totalMagnitud > 0n
+                ? Math.min(100, Number((item.magnitud * 100n + maxMagnitud / 2n) / maxMagnitud))
+                : 0;
               const seleccionada = dimension === "proveedor"
                 ? filtrosActuales.proveedor === item.id
                 : (item.id === "VENCIDA" && filtrosActuales.vencimiento === "VENCIDA")

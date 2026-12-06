@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatearComprobante, formatearFecha, formatearFechaHora, formatearImporte } from "../utils/formato";
+import {
+  centavosATexto, formatearComprobante, formatearFecha, formatearFechaHora,
+  formatearImporte, razonCentavos, sumarImportesTexto, textoACentavos,
+} from "../utils/formato";
 
 describe("Formato de obligaciones", () => {
   it("agrupa miles y conserva los decimales sin pérdida de precisión", () => {
@@ -24,5 +27,13 @@ describe("Formato de obligaciones", () => {
 
   it("presenta comprobantes sin serie sin agregar un separador", () => {
     expect(formatearComprobante("", "00001248")).toBe("00001248");
+  });
+
+  it("opera importes y razones en centavos exactos con BigInt", () => {
+    expect(textoACentavos("12450.5")).toBe(1245050n);
+    expect(centavosATexto(1245050n)).toBe("12450.50");
+    expect(sumarImportesTexto("9007199254740993.10", "0.20")).toBe("9007199254740993.30");
+    expect(sumarImportesTexto("999999999999.99", "0.01")).toBe("1000000000000.00");
+    expect(razonCentavos(25000n, 100000n)).toBe(0.25);
   });
 });
