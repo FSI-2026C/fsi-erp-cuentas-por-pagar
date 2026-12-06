@@ -44,7 +44,7 @@ def test_resumen_separa_monedas_descuenta_pagos_y_ordena_alertas(catalogos, prov
         prv_nom="Servicios Logísticos Sur", prv_est_reg="A",
     )
 
-    # 1. Vencida en PEN con pago parcial (1000.00 - 250.00 = 750.00 pendiente)
+    # 1. Vencida en PEN con dos pagos parciales + uno revertido (1000.00 - 100.00 - 150.00 = 750.00)
     vencida, _ = registrar_obligacion(
         datos={
             "obl_sol_cod": "res-1", "proveedor": proveedor, "tipo_comprobante": factura,
@@ -54,7 +54,9 @@ def test_resumen_separa_monedas_descuenta_pagos_y_ordena_alertas(catalogos, prov
         },
         actor="tester",
     )
-    crear_pago(vencida, Decimal("250.00"), codigo="PAG-RES-1")
+    crear_pago(vencida, Decimal("100.00"), codigo="PAG-RES-1A")
+    crear_pago(vencida, Decimal("150.00"), codigo="PAG-RES-1B")
+    crear_pago(vencida, Decimal("500.00"), codigo="PAG-RES-1REV", revertido=True)
 
     # 2. Próxima (<= 7d) en USD sin pagos (400.50 pendiente)
     registrar_obligacion(

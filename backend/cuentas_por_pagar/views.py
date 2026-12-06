@@ -267,7 +267,7 @@ class ObligacionViewSet(
     )
     @action(detail=False, methods=["get"], url_path="resumen")
     def resumen(self, request):
-        salida = ResumenObligacionesSerializer(services.obtener_resumen_obligaciones())
+        salida = ResumenObligacionesSerializer(Obligacion.objects.resumen_operativo())
         return Response(salida.data)
 
     @extend_schema(

@@ -1,7 +1,8 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import models
-from django.db.models import Case, F, Q, Sum, Value, When
+from django.db.models import Case, Count, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce, Concat
 from django.utils import timezone
 
@@ -237,6 +238,162 @@ class ObligacionQuerySet(models.QuerySet):
                 output_field=decimal_field,
             )
         )
+
+    def resumen_operativo(self, fecha_corte=None) -> dict:
+        """Agrega KPIs, distribución y próximos vencimientos en PostgreSQL sin multiplicar filas por pagos."""
+        hoy = fecha_corte or timezone.localdate()
+        limite_proxima = hoy + timedelta(days=7)
+        cero = Decimal("0.00")
+        decimal_sum = models.DecimalField(max_digits=18, decimal_places=2)
+
+        pago_model = self.model.pagos.rel.related_model
+        pagos_subquery = (
+            pago_model.objects.filter(obligacion=OuterRef("pk"), reverso__isnull=True)
+            .values("obligacion")
+            .annotate(total=Sum("pag_imp"))
+            .values("total")[:1]
+        )
+        base = self.annotate(
+            pagado_sq=Coalesce(Subquery(pagos_subquery, output_field=decimal_sum), Value(cero)),
+        ).annotate(
+            saldo_op=Case(
+                When(obl_est=EstadoObligacion.ANULADA, then=Value(cero)),
+                default=F("obl_imp") - F("pagado_sq"),
+                output_field=decimal_sum,
+            ),
+        )
+
+        vigente_q = Q(obl_est=EstadoObligacion.REGISTRADA)
+        pendiente_q = vigente_q & Q(saldo_op__gt=cero)
+
+        conteos = base.aggregate(
+            total_registradas=Count("pk", filter=vigente_q),
+            pendientes_pago=Count("pk", filter=pendiente_q),
+            vencidas=Count("pk", filter=vigente_q & Q(obl_fec_ven__lt=hoy)),
+            por_vencer_7d=Count(
+                "pk",
+                filter=pendiente_q & Q(obl_fec_ven__gte=hoy, obl_fec_ven__lte=limite_proxima),
+            ),
+            pagadas=Count("pk", filter=vigente_q & Q(saldo_op__lte=cero)),
+            anuladas=Count("pk", filter=Q(obl_est=EstadoObligacion.ANULADA)),
+        )
+
+        monedas_desc = {"PEN": "Sol", "USD": "Dólar estadounidense"}
+        for moneda in Moneda.objects.filter(pk__in=("PEN", "USD")):
+            monedas_desc[moneda.pk] = moneda.mon_des
+
+        filas_moneda = {
+            fila["moneda_id"]: fila
+            for fila in base.filter(vigente_q, moneda_id__in=("PEN", "USD"))
+            .values("moneda_id")
+            .annotate(
+                total_registrado=Coalesce(Sum("obl_imp"), Value(cero), output_field=decimal_sum),
+                saldo_por_pagar=Coalesce(
+                    Sum("saldo_op", filter=Q(saldo_op__gt=cero)), Value(cero), output_field=decimal_sum,
+                ),
+                saldo_vencido=Coalesce(
+                    Sum("saldo_op", filter=Q(saldo_op__gt=cero, obl_fec_ven__lt=hoy)),
+                    Value(cero), output_field=decimal_sum,
+                ),
+                cantidad_pendientes=Count("pk", filter=Q(saldo_op__gt=cero)),
+            )
+        }
+
+        filas_estado = {
+            fila["categoria_resumen"]: fila
+            for fila in base.annotate(
+                categoria_resumen=Case(
+                    When(obl_est=EstadoObligacion.ANULADA, then=Value("ANULADA")),
+                    When(saldo_op__lte=cero, then=Value("PAGADA")),
+                    When(obl_fec_ven__lt=hoy, then=Value("VENCIDA")),
+                    When(obl_fec_ven__lte=limite_proxima, then=Value("PROXIMA")),
+                    default=Value("VIGENTE"),
+                    output_field=models.CharField(),
+                )
+            )
+            .values("categoria_resumen")
+            .annotate(
+                cantidad=Count("pk"),
+                saldo_pen=Coalesce(
+                    Sum("saldo_op", filter=Q(saldo_op__gt=cero, moneda_id="PEN")),
+                    Value(cero), output_field=decimal_sum,
+                ),
+                saldo_usd=Coalesce(
+                    Sum("saldo_op", filter=Q(saldo_op__gt=cero, moneda_id="USD")),
+                    Value(cero), output_field=decimal_sum,
+                ),
+            )
+        }
+
+        filas_proveedor = list(
+            base.filter(pendiente_q)
+            .values("proveedor_id", "proveedor__prv_nom")
+            .annotate(
+                cantidad=Count("pk"),
+                saldo_pen=Coalesce(Sum("saldo_op", filter=Q(moneda_id="PEN")), Value(cero), output_field=decimal_sum),
+                saldo_usd=Coalesce(Sum("saldo_op", filter=Q(moneda_id="USD")), Value(cero), output_field=decimal_sum),
+            )
+            .annotate(orden_total=F("saldo_pen") + F("saldo_usd"))
+            .order_by("-orden_total", "-cantidad", "proveedor_id")[:6]
+        )
+
+        alertas = [
+            {
+                "obl_cod": item.obl_cod,
+                "comprobante": f"{item.obl_doc_ser}-{item.obl_doc_num}" if item.obl_doc_ser else item.obl_doc_num,
+                "prv_nom": item.proveedor.prv_nom,
+                "obl_fec_ven": item.obl_fec_ven,
+                "moneda": item.moneda_id,
+                "saldo": format(Decimal(item.saldo_op), ".2f"),
+                "condicion_vencimiento": "VENCIDA" if item.obl_fec_ven < hoy else "VIGENTE",
+                "dias_restantes": (item.obl_fec_ven - hoy).days,
+            }
+            for item in base.filter(pendiente_q).select_related("proveedor").order_by("obl_fec_ven", "obl_cod")[:5]
+        ]
+
+        categorias = (
+            ("VENCIDA", "Vencidas"),
+            ("PROXIMA", "Próximas (<= 7d)"),
+            ("VIGENTE", "Vigentes al día"),
+            ("PAGADA", "Pagadas"),
+            ("ANULADA", "Anuladas"),
+        )
+        return {
+            "fecha_corte": hoy,
+            "conteos": conteos,
+            "saldos_por_moneda": [
+                {
+                    "moneda": codigo,
+                    "mon_des": monedas_desc[codigo],
+                    "total_registrado": format(filas_moneda.get(codigo, {}).get("total_registrado", cero), ".2f"),
+                    "saldo_por_pagar": format(filas_moneda.get(codigo, {}).get("saldo_por_pagar", cero), ".2f"),
+                    "saldo_vencido": format(filas_moneda.get(codigo, {}).get("saldo_vencido", cero), ".2f"),
+                    "cantidad_pendientes": filas_moneda.get(codigo, {}).get("cantidad_pendientes", 0),
+                }
+                for codigo in ("PEN", "USD")
+            ],
+            "por_estado": [
+                {
+                    "clave": clave,
+                    "etiqueta": etiqueta,
+                    "cantidad": filas_estado.get(clave, {}).get("cantidad", 0),
+                    "saldo_pen": format(filas_estado.get(clave, {}).get("saldo_pen", cero), ".2f"),
+                    "saldo_usd": format(filas_estado.get(clave, {}).get("saldo_usd", cero), ".2f"),
+                }
+                for clave, etiqueta in categorias
+            ],
+            "por_proveedor": [
+                {
+                    "prv_cod": item["proveedor_id"],
+                    "prv_nom": item["proveedor__prv_nom"],
+                    "cantidad": item["cantidad"],
+                    "saldo_pen": format(item["saldo_pen"], ".2f"),
+                    "saldo_usd": format(item["saldo_usd"], ".2f"),
+                }
+                for item in filas_proveedor
+            ],
+            "alertas_vencimiento": alertas,
+        }
 
 
 class Obligacion(models.Model):
