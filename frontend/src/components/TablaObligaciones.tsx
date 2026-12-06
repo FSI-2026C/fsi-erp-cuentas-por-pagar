@@ -30,13 +30,32 @@ export function TablaObligaciones({ datos, pagina, tamano, cambiarPagina, solici
               const o = obligacion;
               const comprobante = formatearComprobante(o.obl_doc_ser, o.obl_doc_num);
               const anulada = o.obl_est === "ANULADA";
+              const pagoParcial = !anulada && o.estado_pago === "PARCIAL";
+              const pagada = !anulada && o.estado_pago === "PAGADA";
               return (
                 <tr key={o.obl_cod}>
-                  <td><span className="dato-principal">{comprobante}</span><small>{o.tipo_comprobante_detalle.doc_tip_des}</small></td>
-                  <td><span className="dato-principal">{o.proveedor_detalle.prv_nom}</span><small>{nombreDocumentoIdentidad(o.proveedor_detalle.prv_doc_tip)} {o.proveedor_detalle.prv_doc_num}</small></td>
-                  <td>{formatearFecha(o.obl_fec_emi)}</td><td>{formatearFecha(o.obl_fec_ven)}</td><td>{o.moneda}</td>
-                  <td className="importe">{formatearImporte(o.moneda, o.obl_imp)}</td>
-                  <td><div className="estados-tabla"><EstadoBadge valor={o.obl_est} />{o.condicion_vencimiento === "VENCIDA" && <EstadoBadge valor="VENCIDA" />}</div></td>
+                  <td>
+                    <a href={urlObligacion(o.obl_cod)} className="dato-principal enlace">{comprobante}</a>
+                    <small>{o.tipo_comprobante_detalle.doc_tip_des}</small>
+                  </td>
+                  <td>
+                    <span className="dato-principal">{o.proveedor_detalle.prv_nom}</span>
+                    <small className="tabular">{nombreDocumentoIdentidad(o.proveedor_detalle.prv_doc_tip)} {o.proveedor_detalle.prv_doc_num}</small>
+                  </td>
+                  <td className="tabular">{formatearFecha(o.obl_fec_emi)}</td>
+                  <td className="tabular">{formatearFecha(o.obl_fec_ven)}</td>
+                  <td>{o.moneda}</td>
+                  <td className="importe">
+                    {formatearImporte(o.moneda, o.obl_imp)}
+                    {pagoParcial && <small className="saldo-sub tabular">Saldo: {formatearImporte(o.moneda, o.saldo)}</small>}
+                  </td>
+                  <td>
+                    <div className="estados-tabla">
+                      <EstadoBadge valor={o.obl_est} />
+                      {o.condicion_vencimiento === "VENCIDA" && <EstadoBadge valor="VENCIDA" />}
+                      {(pagoParcial || pagada) && <EstadoBadge valor={o.estado_pago} />}
+                    </div>
+                  </td>
                   <td>
                     <div className="acciones-fila" role="group" aria-label={`Acciones de ${comprobante}`}>
                       <a href={urlObligacion(o.obl_cod)} className="boton boton-pequeno">Ver</a>

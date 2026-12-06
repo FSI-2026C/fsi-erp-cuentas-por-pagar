@@ -19,16 +19,30 @@ interface Props {
   limpiar: () => void;
 }
 
-export function FiltrosObligaciones({ filtros, tipos, monedas, catalogosCargando, errorCatalogos, reintentarCatalogos, cambiar, limpiar }: Props) {
+export function FiltrosObligaciones({
+  filtros, tipos, monedas, catalogosCargando, errorCatalogos, reintentarCatalogos, cambiar, limpiar,
+}: Props) {
   const estado = Object.entries(opcionesEstado).find(([, opcion]) =>
     opcion.estado === filtros.estado && opcion.vencimiento === filtros.vencimiento,
   )?.[0] ?? "todos";
+
+  const sinFiltros = !filtros.q?.trim()
+    && !filtros.estado
+    && !filtros.vencimiento
+    && !filtros.estado_pago
+    && !filtros.moneda
+    && !filtros.tipo_comprobante
+    && !filtros.proveedor
+    && !filtros.fecha_emision_desde
+    && !filtros.fecha_emision_hasta
+    && !filtros.fecha_vencimiento_desde
+    && !filtros.fecha_vencimiento_hasta;
 
   return (
     <div className="filtros">
       <div className="filtros-principales">
         <label className="campo">Buscar obligación
-          <input type="search" value={filtros.q ?? ""} placeholder="Proveedor, RUC o serie y número"
+          <input type="search" value={filtros.q ?? ""} placeholder="Proveedor, RUC, comprobante u OC"
             onChange={(evento) => cambiar({ q: evento.target.value })} />
         </label>
         <label className="campo">Estado
@@ -41,6 +55,43 @@ export function FiltrosObligaciones({ filtros, tipos, monedas, catalogosCargando
         </label>
         <button className="boton" type="button" onClick={limpiar}>Limpiar filtros</button>
       </div>
+
+      <div className="chips-filtro" role="group" aria-label="Filtros rápidos">
+        <button type="button" className="chip-filtro" aria-pressed={sinFiltros} onClick={limpiar}>
+          Todas
+        </button>
+        <button type="button" className="chip-filtro" aria-pressed={estado === "vigentes"}
+          onClick={() => cambiar({ estado: "REGISTRADA", vencimiento: "VIGENTE" })}>
+          Vigentes
+        </button>
+        <button type="button" className="chip-filtro" aria-pressed={estado === "vencidas"}
+          onClick={() => cambiar({ estado: "REGISTRADA", vencimiento: "VENCIDA" })}>
+          Vencidas
+        </button>
+        <button type="button" className="chip-filtro" aria-pressed={filtros.estado_pago === "PENDIENTE"}
+          onClick={() => cambiar({ estado: "REGISTRADA", estado_pago: filtros.estado_pago === "PENDIENTE" ? undefined : "PENDIENTE" })}>
+          Por pagar
+        </button>
+        <button type="button" className="chip-filtro" aria-pressed={filtros.moneda === "PEN"}
+          onClick={() => cambiar({ moneda: filtros.moneda === "PEN" ? undefined : "PEN" })}>
+          Soles (PEN)
+        </button>
+        <button type="button" className="chip-filtro" aria-pressed={filtros.moneda === "USD"}
+          onClick={() => cambiar({ moneda: filtros.moneda === "USD" ? undefined : "USD" })}>
+          Dólares (USD)
+        </button>
+        <button type="button" className="chip-filtro" aria-pressed={estado === "anuladas"}
+          onClick={() => cambiar({ estado: "ANULADA", vencimiento: undefined })}>
+          Anuladas
+        </button>
+        {filtros.proveedor && (
+          <button type="button" className="chip-filtro" aria-pressed={true}
+            onClick={() => cambiar({ proveedor: undefined })}>
+            Proveedor: {filtros.proveedor} ×
+          </button>
+        )}
+      </div>
+
       <details className="filtros-adicionales">
         <summary>Filtros adicionales</summary>
         <div className="cuadricula filtros-secundarios">
@@ -76,7 +127,11 @@ export function FiltrosObligaciones({ filtros, tipos, monedas, catalogosCargando
             </label>
           ))}
         </div>
-        {errorCatalogos && <p className="error-campo" role="alert">{errorCatalogos} <button type="button" className="enlace" onClick={reintentarCatalogos}>Reintentar catálogos</button></p>}
+        {errorCatalogos && (
+          <p className="error-campo" role="alert">
+            {errorCatalogos} <button type="button" className="enlace" onClick={reintentarCatalogos}>Reintentar catálogos</button>
+          </p>
+        )}
       </details>
     </div>
   );
