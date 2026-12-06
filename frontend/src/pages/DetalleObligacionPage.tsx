@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { obligacionesApi } from "../api/obligaciones";
 import { Dato } from "../components/Campo";
 import { EstadoBadge } from "../components/EstadoBadge";
 import { EstadoListado } from "../components/EstadoListado";
@@ -15,7 +14,7 @@ const tiposReferencia: Record<RefCompra["ref_tip"], string> = {
 };
 
 export function DetalleObligacionPage({ codigo }: { codigo: string }) {
-  const { datos: o, cargando, error, recargar } = useObligacion(codigo);
+  const { datos: o, cargando, error, recargar, anular } = useObligacion(codigo);
   const [confirmarAnulacion, setConfirmarAnulacion] = useState(false);
   const anulada = o?.obl_est === "ANULADA";
 
@@ -105,7 +104,7 @@ export function DetalleObligacionPage({ codigo }: { codigo: string }) {
           </article>
           <div className="notas-listado"><p>Las obligaciones anuladas permanecen disponibles para consulta y no admiten edición ni una nueva anulación.</p></div>
           {confirmarAnulacion && <ModalAnularObligacion obligacion={o} cerrar={() => setConfirmarAnulacion(false)} confirmar={async (payload) => {
-            await obligacionesApi.anular(codigo, payload);
+            await anular(payload);
             window.location.hash = "#/obligaciones";
           }} />}
         </>

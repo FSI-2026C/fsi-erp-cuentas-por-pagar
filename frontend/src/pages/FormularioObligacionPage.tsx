@@ -1,15 +1,14 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { extraerErroresCampo } from "../api/http";
-import { obligacionesApi } from "../api/obligaciones";
 import { Campo } from "../components/Campo";
 import { EstadoListado } from "../components/EstadoListado";
 import { useCatalogos } from "../hooks/useCatalogos";
-import { useObligacion } from "../hooks/useObligaciones";
+import { useMutacionObligaciones, useObligacion } from "../hooks/useObligaciones";
 import { useProveedores } from "../hooks/useProveedores";
 import type { Moneda, TipoComprobante } from "../types/catalogo";
 import type { Obligacion } from "../types/obligacion";
 import type { Proveedor } from "../types/proveedor";
+import { extraerErroresCampo } from "../utils/errores";
 import { nombreDocumentoIdentidad } from "../utils/formato";
 import { urlObligacion } from "../utils/rutas";
 import { datosFormulario, payloadAlta, payloadEdicion, validarObligacion } from "../utils/validacion";
@@ -20,6 +19,7 @@ const notaInmutabilidad = "Dato económico inmutable (RE_OblInmut).";
 function Formulario({ original, tipos, monedas, proveedores }: {
   original?: Obligacion; tipos: TipoComprobante[]; monedas: Moneda[]; proveedores: Proveedor[];
 }) {
+  const mutacion = useMutacionObligaciones();
   const [datos, setDatos] = useState(() => datosFormulario(original));
   const [token] = useState(() => original ? "" : crypto.randomUUID());
   const [errores, setErrores] = useState<Partial<Record<string, string>>>({});
@@ -61,9 +61,9 @@ function Formulario({ original, tipos, monedas, proveedores }: {
       let guardada: Obligacion;
       if (original) {
         const cambios = payloadEdicion(datos, original);
-        guardada = Object.keys(cambios).length ? await obligacionesApi.actualizar(original.obl_cod, cambios) : original;
+        guardada = Object.keys(cambios).length ? await mutacion.actualizar(original.obl_cod, cambios) : original;
       } else {
-        guardada = await obligacionesApi.crear(payloadAlta(datos, token));
+        guardada = await mutacion.crear(payloadAlta(datos, token));
       }
       window.location.hash = urlObligacion(guardada.obl_cod);
     } catch (error) {

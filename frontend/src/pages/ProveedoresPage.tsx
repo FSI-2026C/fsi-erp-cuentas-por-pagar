@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { extraerErroresCampo } from "../api/http";
+import { extraerErroresCampo } from "../utils/errores";
 import { Campo } from "../components/Campo";
 import { EstadoListado } from "../components/EstadoListado";
 import { useProveedores } from "../hooks/useProveedores";

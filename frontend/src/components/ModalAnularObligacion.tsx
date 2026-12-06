@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { extraerErroresCampo } from "../api/http";
+import { extraerErroresCampo } from "../utils/errores";
 import type { AnularObligacionPayload, Obligacion } from "../types/obligacion";
 import { formatearComprobante, formatearImporte } from "../utils/formato";
 import { validarMotivoAnulacion } from "../utils/validacion";
