@@ -98,12 +98,35 @@ export function ProveedoresPage() {
     }
   }
 
+  const listaProveedores = proveedores.datos ?? [];
+  const totalActivos = listaProveedores.filter((item) => item.prv_est_reg === "A").length;
+  const totalInactivos = listaProveedores.filter((item) => item.prv_est_reg !== "A").length;
+
   return (
     <>
       <div className="cabecera-pagina">
-        <h2>Listado de proveedores</h2>
+        <div>
+          <h2>Listado de proveedores</h2>
+          <p>Administre identidades RUC/DNI y habilitación operativa en obligaciones.</p>
+        </div>
         <button type="button" className="boton boton-primario" disabled={Boolean(formulario) || actualizando} onClick={() => setFormulario("nuevo")}>Registrar proveedor</button>
       </div>
+      {proveedores.datos && (
+        <section className="resumen-proveedores" aria-label="Resumen de proveedores">
+          <div className="kpi-card">
+            <span className="kpi-titulo">Proveedores listados</span>
+            <strong className="kpi-valor">{listaProveedores.length}</strong>
+          </div>
+          <div className="kpi-card">
+            <span className="kpi-titulo">Activos habilitados</span>
+            <strong className="kpi-valor">{totalActivos}</strong>
+          </div>
+          <div className="kpi-card">
+            <span className="kpi-titulo">Inactivos o reservados</span>
+            <strong className="kpi-valor">{totalInactivos}</strong>
+          </div>
+        </section>
+      )}
       {formulario && <FormularioProveedor key={formulario === "nuevo" ? "nuevo" : formulario.prv_cod}
         proveedor={formulario === "nuevo" ? undefined : formulario}
         guardar={formulario === "nuevo" ? proveedores.crear : (datos) => proveedores.actualizar(formulario.prv_cod, datos)}

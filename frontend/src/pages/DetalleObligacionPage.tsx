@@ -35,6 +35,27 @@ export function DetalleObligacionPage({ codigo }: { codigo: string }) {
       </div>
       {!o ? <div className="panel"><EstadoListado cargando={cargando} error={error} reintentar={recargar} recurso="datos de la obligación" /></div> : (
         <>
+          <div className="franja-resumen" aria-label="Resumen económico de la obligación">
+            <div className="franja-celda">
+              <span className="etiqueta">Importe registrado</span>
+              <strong>{formatearImporte(o.moneda, o.obl_imp)}</strong>
+            </div>
+            <div className="franja-celda">
+              <span className="etiqueta">Saldo por pagar</span>
+              <strong>{formatearImporte(o.moneda, o.saldo)}</strong>
+            </div>
+            <div className="franja-celda">
+              <span className="etiqueta">Vencimiento</span>
+              <strong>{formatearFecha(o.obl_fec_ven)}</strong>
+            </div>
+            <div className="franja-celda">
+              <span className="etiqueta">Estado operativo</span>
+              <div className="estados-tabla">
+                <EstadoBadge valor={o.obl_est} />
+                <EstadoBadge valor={o.estado_pago} />
+              </div>
+            </div>
+          </div>
           <article className="panel panel-interno">
             <section className="seccion-panel" aria-labelledby="datos-obligacion">
               <div className="encabezado-seccion">

@@ -79,7 +79,10 @@ function Formulario({ original, tipos, monedas, proveedores }: {
       {errorGeneral && <p className="aviso-error" role="alert">{errorGeneral}</p>}
       <fieldset disabled={pendiente}>
         <section className="seccion-panel" aria-labelledby="proveedor-comprobante">
-          <h3 id="proveedor-comprobante">Proveedor y comprobante</h3>
+          <div className="encabezado-seccion">
+            <h3 id="proveedor-comprobante">Proveedor y comprobante</h3>
+            {original && <span className="insignia-inmutable">Campos económicos bloqueados (RE_OblInmut)</span>}
+          </div>
           <div className="cuadricula formulario-tres">
             <Campo etiqueta="Proveedor" obligatorio clase="dos-columnas" error={errores.proveedor}
               ayuda={[proveedorIdentidad, original && notaInmutabilidad].filter(Boolean).join(" · ")}>
@@ -105,7 +108,10 @@ function Formulario({ original, tipos, monedas, proveedores }: {
           <p className="nota">{hayPagos ? "El comprobante tiene pagos vigentes." : "No se permite repetir proveedor, tipo de comprobante, serie y número."}</p>
         </section>
         <section className="seccion-panel" aria-labelledby="fechas-importe">
-          <h3 id="fechas-importe">Fechas e importe</h3>
+          <div className="encabezado-seccion">
+            <h3 id="fechas-importe">Fechas e importe</h3>
+            {original && <span className="insignia-inmutable">Moneda e importe protegidos</span>}
+          </div>
           <div className="cuadricula formulario-cuatro">
             <Campo etiqueta="Fecha de emisión" obligatorio error={errores.obl_fec_emi}>
               <input required type="date" max="9999-12-31" {...campo("obl_fec_emi")} />
