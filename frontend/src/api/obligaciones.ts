@@ -1,6 +1,6 @@
 import type {
   AnularObligacionPayload, FiltrosObligacion, Obligacion, ObligacionEdicionPayload,
-  ObligacionNuevaPayload, ObligacionPaginada,
+  ObligacionNuevaPayload, ObligacionPaginada, ResumenObligaciones,
 } from "../types/obligacion";
 import { conConsulta, http } from "./http";
 
@@ -10,6 +10,8 @@ const detalle = (cod: string) => `${ruta}${encodeURIComponent(cod)}/`;
 export const obligacionesApi = {
   listar: (filtros: FiltrosObligacion, signal?: AbortSignal) =>
     http<ObligacionPaginada>(conConsulta(ruta, { ...filtros }), { signal }),
+  resumen: (signal?: AbortSignal) =>
+    http<ResumenObligaciones>(`${ruta}resumen/`, { signal }),
   obtener: (cod: string, signal?: AbortSignal) => http<Obligacion>(detalle(cod), { signal }),
   crear: (datos: ObligacionNuevaPayload) =>
     http<Obligacion>(ruta, { method: "POST", body: JSON.stringify(datos) }),

@@ -29,6 +29,7 @@ export function useObligaciones(diagnostico: string | null) {
     filtros,
     diagnosticoActivo: simulado,
     cambiarFiltros: (cambios: FiltrosObligacion) => setFiltros((actuales) => ({ ...actuales, ...cambios, page: 1 })),
+    aplicarFiltrosExactos: (nuevos: FiltrosObligacion) => setFiltros({ ...filtrosIniciales, ...nuevos, page: 1 }),
     cambiarPagina: (page: number) => setFiltros((actuales) => ({ ...actuales, page })),
     limpiarFiltros: () => setFiltros(filtrosIniciales),
     datos: escenario === "vacio" ? vacio : consulta.datos,
